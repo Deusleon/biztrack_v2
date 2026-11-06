@@ -76,8 +76,11 @@ export default function ManualSubscription() {
 
   const store = stores.find((s) => s.id === storeId) || null;
   const plan = plans.find((p) => p.code === planCode) || null;
-  const months = cycle === 'annual' ? 12 : Math.min(24, Math.max(1, parseInt(monthCount, 10) || 1));
-  const quote = plan ? (cycle === 'annual' ? annualQuote(plan.monthly_amount) : prepaidQuote(plan.monthly_amount, months)) : null;
+  const months = cycle === 'annual' || cycle === 'lifetime' || cycle === 'maintenance' ? 12 : Math.min(24, Math.max(1, parseInt(monthCount, 10) || 1));
+  const fixedAmount = (plan && (cycle === 'lifetime' || cycle === 'maintenance'))
+    ? Number(cycle === 'lifetime' ? plan.metadata?.lifetimeAmount : plan.metadata?.maintenanceAmount) || 0
+    : null;
+  const quote = plan ? (fixedAmount != null ? { months: 12, gross: fixedAmount, rate: 0, discount: 0, amount: fixedAmount } : cycle === 'annual' ? annualQuote(plan.monthly_amount) : prepaidQuote(plan.monthly_amount, months)) : null;
   const expiry = store && quote ? nextEnd(store, quote.months) : null;
   const left = daysLeft(store?.ends_at);
   const state = !store?.status ? null : left != null && left >= 0 ? 'active' : store.grace_ends_at && daysLeft(store.grace_ends_at) >= 0 ? 'grace' : 'expired';
@@ -156,7 +159,7 @@ export default function ManualSubscription() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Select label={t('plan', lang)} required value={planCode} onChange={(e) => setPlanCode(e.target.value)} placeholder={t('choose_plan', lang)} options={plans.map((p) => ({ value: p.code, label: `${p.name} · ${money(p.monthly_amount, p.currency)} / ${t('month', lang)}` }))} />
-              <Select label={t('billing_cycle', lang)} value={cycle} onChange={(e) => setCycle(e.target.value)} options={['monthly', 'annual'].map((c) => ({ value: c, label: t(c, lang) }))} />
+              <Select label={t('billing_cycle', lang)} value={cycle} onChange={(e) => setCycle(e.target.value)} options={[{ value: 'monthly', label: t('monthly', lang) }, { value: 'annual', label: t('annual', lang) }, { value: 'lifetime', label: t('lifetime_licence', lang) }, { value: 'maintenance', label: t('yearly_maintenance', lang) }]} />
               {cycle === 'monthly' && <Input label={t('months_to_pay', lang)} inputMode="numeric" value={monthCount} onChange={(e) => setMonthCount(e.target.value.replace(/\D/g, '').slice(0, 2))} helperText={t('months_to_pay_hint', lang)} />}
               <Select label={t('payment_method', lang)} value={method} onChange={(e) => setMethod(e.target.value)} options={METHODS.map((m) => ({ value: m, label: t(m, lang) }))} />
               <Input label={t('reference_number', lang)} required value={reference} onChange={(e) => setReference(e.target.value)} helperText={t('manual_reference_hint', lang)} />

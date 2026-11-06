@@ -54,9 +54,10 @@ export default function History() {
   const deliveryNote = (s) => open(s, async (d) => {
     try {
       const { generateDeliveryNotePDF } = await import('../../utils/deliveryNotePdf');
+      const { logoDataUrl } = await import('../../utils/receiptData');
       const st = settings || {};
       generateDeliveryNotePDF({
-        businessInfo: { name: st.businessName || 'BizTrack', address: st.address || '', phone: st.phone || '', email: st.email || '', tin: st.tinNumber || '', logo: st.logo?.preview || '/icon-192.png' },
+        businessInfo: { name: st.businessName || 'BizTrack', address: st.address || '', phone: st.phone || '', email: st.email || '', tin: st.tinNumber || '', logo: await logoDataUrl(st.logo) },
         orderInfo: { invoice_number: s.invoice_number, cashierName: s.cashier_name },
         customerInfo: { name: s.customer_name || t('walk_in', lang), phone: s.customer_phone || '' },
         items: (d.items || []).map((i) => ({ name: i.name, quantity: i.quantity })), settings: { ...st },

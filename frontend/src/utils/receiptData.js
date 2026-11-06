@@ -2,6 +2,39 @@
 import { t } from './i18n';
 import { readSession } from './sessionStore';
 
+/** The store's uploaded logo. The BizTrack app icon is never used on a receipt. */
+export function businessLogo(logo) {
+  if (!logo) return '';
+  const src = typeof logo === 'string' ? logo : (logo.preview || logo.url || '');
+  if (!src) return '';
+  if (/icon-192|icon-512|brand-emblem|logo-full|favicon/i.test(src)) return '';
+  return src;
+}
+
+/** jsPDF can draw a data URL. A remote logo is fetched first. */
+export async function logoDataUrl(logo) {
+  const src = businessLogo(logo);
+  if (!src) return '';
+  if (src.startsWith('data:')) return src;
+  try {
+    const res = await fetch(src);
+    if (!res.ok) return '';
+    const blob = await res.blob();
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => resolve('');
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return '';
+  }
+}
+
+export function imageKind(dataUrl) {
+  return /^data:image\/jpe?g/i.test(String(dataUrl)) ? 'JPEG' : 'PNG';
+}
+
 /**
  * Builds the object utils/receiptPdf.js draws from — the same shape BizTrack always used.
  * `sale` can be either the reply of "sell" ({ invoice_number, items, customerInfo, paymentInfo, … }) or a row loaded from
@@ -18,7 +51,7 @@ export const buildReceiptData = ({ sale = {}, settings = {}, cashierName, storeI
       name: settings.businessName || 'BizTrack',
       address: settings.address || '', phone: settings.phone || '', email: settings.email || '', website: settings.website || '',
       tin: settings.tinNumber || '', VRN: settings.vrnNumber || '',
-      logo: settings.logo?.preview || '/icon-192.png', footer: settings.receiptFooterText || '',
+      logo: businessLogo(settings.logo), footer: settings.receiptFooterText || '',
     },
     orderInfo: { invoice_number: sale.invoice_number || pay.invoice_number, sales_date: pay.sales_date || sale.sales_date, cashierName: cashierName || sale.cashierName || pay.cashier_name, items },
     customerInfo: { name: cust?.name || t('walk_in'), phone: cust?.phone || '', tin: cust?.tin || '', address: cust?.address || '', email: cust?.email || '' },

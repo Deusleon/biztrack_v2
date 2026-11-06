@@ -6,7 +6,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useStore } from '../../contexts/StoreContext';
 import { aiService, settingsAdminService } from '../../services/api';
-import { Button, Loader } from '../../components/ui';
+import { Button, Input, Loader } from '../../components/ui';
 import { t } from '../../utils/i18n';
 
 const CHANNELS = [['inapp', 'in_app'], ['email', 'email'], ['sms', 'sms']];
@@ -195,10 +195,50 @@ export default function Notifications() {
             <h1 className="text-xl font-bold text-gray-900">{t('notification_settings', lang)}</h1>
             <p className="text-sm text-gray-500 mt-0.5">{t('notification_settings_desc', lang)}</p>
           </div>
-          {canManage && <Button onClick={save} loading={saving} disabled={!n}>{t('save_changes', lang)}</Button>}
+          {(canManage || n?.can_edit_owner_contacts) && <Button onClick={save} loading={saving} disabled={!n}>{t('save_changes', lang)}</Button>}
         </div>
         {!canManage && <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2 text-left">{t('view_only_mode', lang)}</p>}
         {!n && <Loader />}
+        {n?.can_edit_owner_contacts && (
+          <div className="bg-white rounded shadow p-5 text-left space-y-3">
+            <div>
+              <h2 className="text-sm font-semibold text-gray-800">{t('owner_contacts_title', lang)}</h2>
+              <p className="text-xs text-gray-500 mt-1">{t('owner_contacts_desc', lang)}</p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-3">
+                {[0, 1, 2].map((index) => (
+                  <Input
+                    key={`email-${index}`}
+                    type="email"
+                    label={t('owner_email_n', lang, { n: index + 1 })}
+                    value={n.owner_emails?.[index] || ''}
+                    onChange={(e) => setN((current) => {
+                      const owner_emails = [...(current.owner_emails || ['', '', ''])];
+                      owner_emails[index] = e.target.value;
+                      return { ...current, owner_emails };
+                    })}
+                  />
+                ))}
+              </div>
+              <div className="space-y-3">
+                {[0, 1, 2].map((index) => (
+                  <Input
+                    key={`phone-${index}`}
+                    label={t('owner_phone_n', lang, { n: index + 1 })}
+                    value={n.owner_phones?.[index] || ''}
+                    placeholder="0712345678"
+                    onChange={(e) => setN((current) => {
+                      const owner_phones = [...(current.owner_phones || ['', '', ''])];
+                      owner_phones[index] = e.target.value;
+                      return { ...current, owner_phones };
+                    })}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
         {n && (
           <div className="bg-white rounded shadow p-5 text-left space-y-3">
             <div>

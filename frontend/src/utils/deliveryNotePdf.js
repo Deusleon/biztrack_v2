@@ -223,7 +223,7 @@ function renderThermal(pageHeight, data, p) {
     try {
       const imgW = p.logoH;
       const imgX = M + (CW - imgW) / 2;
-      doc.addImage(businessInfo.logo, "PNG", imgX, y, imgW, p.logoH);
+      doc.addImage(businessInfo.logo, /^data:image\/jpe?g/i.test(businessInfo.logo) ? "JPEG" : "PNG", imgX, y, imgW, p.logoH);
       y += p.logoH + 1;
     } catch {
       // Ignore unsupported logo formats.

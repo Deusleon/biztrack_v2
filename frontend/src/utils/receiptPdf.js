@@ -5,6 +5,7 @@ import { formatDateLocalized } from "@/utils/formatDateLocalized";
 import { businessParts } from "@/utils/businessTime";
 import { formatCurrency } from "@/utils/numberUtils";
 import { buildReceiptVerifyUrl, generateReceiptQrDataUrl } from "./receiptVerify";
+import { imageKind, logoDataUrl } from "./receiptData";
 import { pdfDesignId, themePrimary } from "./pdfDesign";
 
 /**
@@ -249,7 +250,7 @@ function renderDocumentReceipt(data, receiptSize) {
   if (settings.showLogoOnReceipt && businessInfo.logo) {
     try {
       const logoH = isA4 ? 16 : 12;
-      doc.addImage(businessInfo.logo, "PNG", M, leftY, logoH, logoH);
+      doc.addImage(businessInfo.logo, imageKind(businessInfo.logo), M, leftY, logoH, logoH);
       logoEndX = M + logoH + 3;
       leftY = y; // text starts at the same top as logo
     } catch {
@@ -693,7 +694,7 @@ function renderReceipt(pageHeight, data, receiptSize) {
     try {
       const imgW = p.logoH; // approximate aspect ratio
       const imgX = M + (CW - imgW) / 2;
-      doc.addImage(businessInfo.logo, "PNG", imgX, y, imgW, p.logoH);
+      doc.addImage(businessInfo.logo, imageKind(businessInfo.logo), imgX, y, imgW, p.logoH);
       y += p.logoH + 1;
     } catch {
       // skip logo if it fails
@@ -960,7 +961,13 @@ function renderReceipt(pageHeight, data, receiptSize) {
 
 /** Attach a verification QR (if invoice + store are known) then build the PDF. */
 export async function prepareReceiptPdfData(data = {}) {
-  if (data.qrDataUrl) return data;
+  const logo = await logoDataUrl(data.businessInfo?.logo);
+  const withLogo = {
+    ...data,
+    businessInfo: { ...(data.businessInfo || {}), logo },
+  };
+  if (withLogo.qrDataUrl) return withLogo;
+  data = withLogo;
   const invoiceNumber = data.orderInfo?.invoice_number || data.invoice_number;
   const storeId = data.storeId || data.settings?.storeId;
   const verifyUrl = data.verifyUrl || buildReceiptVerifyUrl({ invoiceNumber, storeId });
