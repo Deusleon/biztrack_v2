@@ -10,6 +10,8 @@ const GRACE_DAYS = Number(process.env.SUBSCRIPTION_GRACE_DAYS || 0);
 function normalizeBillingCycle(value) {
   if (value === 'annual') return 'annual';
   if (value === 'quarterly') return 'quarterly';
+  if (value === 'lifetime') return 'lifetime';
+  if (value === 'maintenance') return 'maintenance';
   return 'monthly';
 }
 
@@ -224,12 +226,28 @@ function quotePrepaidMonths(monthlyAmount, months) {
   return { months: count, gross, rate, discount, amount: gross - discount };
 }
 
-/** A year is the monthly price times 12, then 15% off. */
+/** A year is the monthly price times 12, then 15% off. No separate maintenance fee. */
 function quoteAnnual(monthlyAmount) {
   const gross = (Number(monthlyAmount) || 0) * 12;
   const rate = 0.15;
   const discount = Math.round(gross * rate);
   return { months: 12, gross, rate, discount, amount: gross - discount };
+}
+
+function planMetadata(plan) {
+  const raw = plan?.metadata;
+  if (raw && typeof raw === 'object') return raw;
+  if (typeof raw === 'string') {
+    try { return JSON.parse(raw) || {}; } catch { return {}; }
+  }
+  return {};
+}
+
+/** Lifetime is a one-time licence. Maintenance is the yearly fee after that, and nothing else. */
+function quoteFixed(plan, cycle) {
+  const meta = planMetadata(plan);
+  const amount = Number(cycle === 'lifetime' ? meta.lifetimeAmount : meta.maintenanceAmount) || 0;
+  return { months: 12, gross: amount, rate: 0, discount: 0, amount };
 }
 
 async function createCheckout({
@@ -268,7 +286,14 @@ async function createCheckout({
   const plan = planResult.rows[0];
   const quoted = cycle === 'annual'
     ? quoteAnnual(plan.monthly_amount)
-    : quotePrepaidMonths(plan.monthly_amount, cycle === 'quarterly' ? 3 : months);
+    : (cycle === 'lifetime' || cycle === 'maintenance')
+      ? quoteFixed(plan, cycle)
+      : quotePrepaidMonths(plan.monthly_amount, cycle === 'quarterly' ? 3 : months);
+  if ((cycle === 'lifetime' || cycle === 'maintenance') && quoted.amount <= 0) {
+    const err = new Error('This package has no price for that option');
+    err.code = 'PLAN_NOT_FOUND';
+    throw err;
+  }
   const prepaidMonths = quoted.months;
   const amount = quoted.amount;
   const requestId = crypto.randomUUID();
@@ -290,27 +315,48 @@ async function createCheckout({
 
     // Lock the current subscription row to avoid concurrent checkout races.
     const currentSubscription = await client.query(
-      'SELECT id FROM store_subscriptions WHERE account_id = $1 FOR UPDATE',
+      'SELECT id, plan_id, status, current_cycle FROM store_subscriptions WHERE account_id = $1 FOR UPDATE',
       [storeId]
     );
+    const held = currentSubscription.rows[0] || null;
+    if (cycle === 'lifetime' && held?.current_cycle === 'lifetime' && ['active', 'grace'].includes(held.status)) {
+      const err = new Error('Lifetime licence is already active');
+      err.code = 'LIFETIME_ALREADY_ACTIVE';
+      throw err;
+    }
+    if (cycle === 'maintenance') {
+      if (held?.current_cycle !== 'lifetime') {
+        const err = new Error('Maintenance is only for a lifetime licence');
+        err.code = 'MAINTENANCE_NEEDS_LIFETIME';
+        throw err;
+      }
+      if (held.plan_id && held.plan_id !== plan.id) {
+        const err = new Error('Maintenance must be paid on the current lifetime plan');
+        err.code = 'MAINTENANCE_SAME_PLAN';
+        throw err;
+      }
+    }
 
     let subscriptionId;
-    if (currentSubscription.rows.length === 0) {
+    const deferPlan = cycle === 'lifetime' || cycle === 'maintenance';
+    if (!held) {
       const createdSub = await client.query(
         `INSERT INTO store_subscriptions (account_id, plan_id, status, current_cycle, created_by, updated_by)
          VALUES ($1, $2, 'inactive', $3, $4, $4)
          RETURNING id`,
-        [storeId, plan.id, cycle, userId]
+        [storeId, deferPlan ? null : plan.id, deferPlan ? null : cycle, userId]
       );
       subscriptionId = createdSub.rows[0].id;
     } else {
-      subscriptionId = currentSubscription.rows[0].id;
-      await client.query(
-        `UPDATE store_subscriptions
-         SET plan_id = $1, current_cycle = $2, updated_by = $3, updated_at = NOW()
-         WHERE id = $4`,
-        [plan.id, cycle, userId, subscriptionId]
-      );
+      subscriptionId = held.id;
+      if (!deferPlan) {
+        await client.query(
+          `UPDATE store_subscriptions
+           SET plan_id = $1, current_cycle = $2, updated_by = $3, updated_at = NOW()
+           WHERE id = $4`,
+          [plan.id, cycle, userId, subscriptionId]
+        );
+      }
     }
 
     const createdTransaction = await client.query(
@@ -447,12 +493,17 @@ async function applySuccessfulPayment({
     const n = Math.round(Number(raw?.months));
     if (n >= 1 && n <= 24) paidMonths = n;
   } catch { /* older payments have no month count */ }
+  const isLifetime = transaction.billing_cycle === 'lifetime';
+  const isMaintenance = transaction.billing_cycle === 'maintenance';
   const durationMonths =
-    transaction.billing_cycle === 'annual'
+    isLifetime || isMaintenance
       ? 12
-      : transaction.billing_cycle === 'quarterly'
-        ? 3
-        : paidMonths;
+      : transaction.billing_cycle === 'annual'
+        ? 12
+        : transaction.billing_cycle === 'quarterly'
+          ? 3
+          : paidMonths;
+  const storedCycle = isMaintenance ? 'lifetime' : transaction.billing_cycle;
 
   const existingSubResult = await client.query(
     `SELECT * FROM store_subscriptions
@@ -489,7 +540,7 @@ async function applySuccessfulPayment({
       [
         transaction.account_id,
         transaction.plan_id,
-        transaction.billing_cycle,
+        storedCycle,
         startsAt,
         endsAt,
         graceEndsAt,
@@ -514,7 +565,7 @@ async function applySuccessfulPayment({
        WHERE id = $7`,
       [
         transaction.plan_id,
-        transaction.billing_cycle,
+        storedCycle,
         startsAt,
         endsAt,
         graceEndsAt,
@@ -982,7 +1033,33 @@ async function recordManualSubscription({
     throw err;
   }
   const plan = planResult.rows[0];
-  const quoted = cycle === 'annual' ? quoteAnnual(plan.monthly_amount) : quotePrepaidMonths(plan.monthly_amount, months);
+  const held = await pool.query(
+    'SELECT plan_id, status, current_cycle FROM store_subscriptions WHERE account_id = $1 LIMIT 1',
+    [storeId]
+  );
+  const current = held.rows[0] || null;
+  if (cycle === 'lifetime' && current?.current_cycle === 'lifetime' && ['active', 'grace'].includes(current.status)) {
+    const err = new Error('Lifetime licence is already active');
+    err.code = 'LIFETIME_ALREADY_ACTIVE';
+    throw err;
+  }
+  if (cycle === 'maintenance') {
+    if (current?.current_cycle !== 'lifetime') {
+      const err = new Error('Maintenance is only for a lifetime licence');
+      err.code = 'MAINTENANCE_NEEDS_LIFETIME';
+      throw err;
+    }
+    if (current.plan_id && current.plan_id !== plan.id) {
+      const err = new Error('Maintenance must be paid on the current lifetime plan');
+      err.code = 'MAINTENANCE_SAME_PLAN';
+      throw err;
+    }
+  }
+  const quoted = cycle === 'annual'
+    ? quoteAnnual(plan.monthly_amount)
+    : (cycle === 'lifetime' || cycle === 'maintenance')
+      ? quoteFixed(plan, cycle)
+      : quotePrepaidMonths(plan.monthly_amount, months);
   const requestId = crypto.randomUUID();
 
   const client = await pool.connect();

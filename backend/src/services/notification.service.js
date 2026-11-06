@@ -417,6 +417,13 @@ async function notifyStore({
     if (!needsPeople) {
       recipients = await getRecipients(storeId, { roles, recipientUserIds, excludeUserId });
     }
+    const ownerEmails = (Array.isArray(settings.owner_emails) ? settings.owner_emails : [])
+      .map((value) => String(value || '').trim().toLowerCase())
+      .filter(Boolean);
+    const ownerPhones = (Array.isArray(settings.owner_phones) ? settings.owner_phones : [])
+      .map((value) => String(value || '').trim())
+      .filter(Boolean);
+
     if (enabledChannels.includes("email")) {
       const emailRecipients = recipients.filter((recipient) => recipient.email);
       const deliveries = await Promise.allSettled(
@@ -449,6 +456,35 @@ async function notifyStore({
         const succeeded = delivery.status === "fulfilled" && delivery.value?.success !== false;
         result.email[succeeded ? "sent" : "failed"] += 1;
       });
+      const already = new Set(emailRecipients.map((recipient) => String(recipient.email || '').trim().toLowerCase()));
+      const extra = ownerEmails.filter((email) => !already.has(email));
+      const ownerDeliveries = await Promise.allSettled(extra.map((email) => {
+        const lang = langOf(voice.lang);
+        const spoken = note ? phrases(note, lang, shared) : null;
+        const emailTitle = spoken?.title || title || type;
+        const attachmentNote = attachments?.length ? `\n\n${t("note_see_attachment", {}, lang)}` : "";
+        const emailBody = `${spoken?.body || emailMessage || message || title || type}${attachmentNote}`;
+        return sendEmail({
+          to: email,
+          subject: `BizTrack: ${humanize(emailTitle)}${storeName && !String(emailTitle).includes(storeName) ? ` — ${storeName}` : ""}`,
+          html: buildEmailHtml({
+            recipientName: storeName || "Owner",
+            title: emailTitle,
+            message: emailBody,
+            meta: note ? {} : meta,
+            storeName,
+            detailHtml,
+            actionUrl,
+            actionLabel,
+            ...(note ? letterOptions(lang) : {}),
+          }),
+          attachments,
+        });
+      }));
+      ownerDeliveries.forEach((delivery) => {
+        const succeeded = delivery.status === "fulfilled" && delivery.value?.success !== false;
+        result.email[succeeded ? "sent" : "failed"] += 1;
+      });
     }
 
     if (enabledChannels.includes("sms")) {
@@ -469,6 +505,18 @@ async function notifyStore({
           delivery.status === "fulfilled" &&
           delivery.value?.success === true;
 
+        result.sms[succeeded ? "sent" : "failed"] += 1;
+      });
+      const alreadyPhones = new Set(smsRecipients.map((recipient) => String(recipient.phone || '').replace(/\D/g, '')));
+      const extraPhones = ownerPhones.filter((phone) => !alreadyPhones.has(String(phone).replace(/\D/g, '')));
+      const ownerSms = await Promise.allSettled(extraPhones.map((phone) => {
+        const lang = langOf(voice.lang);
+        const spoken = note ? phrases(note, lang, shared) : null;
+        const smsText = fitSms(spoken?.sms || smsMessage || message || title || type);
+        return smsService.send(phone, smsText, { storeId, purpose: "system" });
+      }));
+      ownerSms.forEach((delivery) => {
+        const succeeded = delivery.status === "fulfilled" && delivery.value?.success === true;
         result.sms[succeeded ? "sent" : "failed"] += 1;
       });
     }

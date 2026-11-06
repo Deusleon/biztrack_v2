@@ -116,6 +116,18 @@ const _exp_createCheckout = async (req, res) => {
       return res.status(404).json({ message: t('subscription_plan_not_found', lang) });
     }
 
+    if (error.code === 'LIFETIME_ALREADY_ACTIVE') {
+      return res.status(400).json({ message: t('lifetime_already_active', lang) });
+    }
+
+    if (error.code === 'MAINTENANCE_NEEDS_LIFETIME') {
+      return res.status(400).json({ message: t('maintenance_needs_lifetime', lang) });
+    }
+
+    if (error.code === 'MAINTENANCE_SAME_PLAN') {
+      return res.status(400).json({ message: t('maintenance_same_plan', lang) });
+    }
+
     if (error.code === 'STORE_NOT_FOUND') {
       return res.status(404).json({ message: t('store_not_found', lang) });
     }
@@ -204,6 +216,9 @@ export const recordManualPayment = async (req, res) => {
     console.error('Record manual subscription error:', error.message);
     if (error.code === 'STORE_NOT_FOUND') return res.status(404).json({ message: t('store_not_found', lang) });
     if (error.code === 'PLAN_NOT_FOUND') return res.status(404).json({ message: t('subscription_plan_not_found', lang) });
+    if (error.code === 'LIFETIME_ALREADY_ACTIVE') return res.status(400).json({ message: t('lifetime_already_active', lang) });
+    if (error.code === 'MAINTENANCE_NEEDS_LIFETIME') return res.status(400).json({ message: t('maintenance_needs_lifetime', lang) });
+    if (error.code === 'MAINTENANCE_SAME_PLAN') return res.status(400).json({ message: t('maintenance_same_plan', lang) });
     if (error.code === 'REFERENCE_REQUIRED') return res.status(400).json({ message: t('payment_reference_required', lang) });
     if (error.code === 'INVALID_METHOD') return res.status(400).json({ message: t('invalid_payment_method', lang) });
     if (error.code === 'PHONE_INVALID') return res.status(400).json({ message: t('invalid_phone_number', lang) });

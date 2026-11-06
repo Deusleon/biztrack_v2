@@ -6,6 +6,7 @@ const multer = _n46.default ?? _n46;
 import * as settingsController from '../controllers/setting.controller.js';
 import authMiddleware from '../middlewares/authMiddleware.js';
 import { checkStorePermission } from '../middlewares/permissions.js';
+import { isDeveloper } from '../middlewares/developerOnly.js';
 const router = express.Router();
 
 const upload = multer({
@@ -18,8 +19,10 @@ const upload = multer({
 });
 
 router.get('/',                    authMiddleware, settingsController.getStoreSettings);
-router.get('/notifications',       authMiddleware, checkStorePermission(['view_notifications', 'manage_notifications']), settingsController.getNotificationSettings);
-router.put('/notifications',       authMiddleware, checkStorePermission(['manage_notifications']), settingsController.updateNotificationSettings);
+const viewNotifications = (req, res, next) => (isDeveloper(req.user) ? next() : checkStorePermission(['view_notifications', 'manage_notifications'])(req, res, next));
+const manageNotifications = (req, res, next) => (isDeveloper(req.user) ? next() : checkStorePermission(['manage_notifications'])(req, res, next));
+router.get('/notifications',       authMiddleware, viewNotifications, settingsController.getNotificationSettings);
+router.put('/notifications',       authMiddleware, manageNotifications, settingsController.updateNotificationSettings);
 router.post('/notifications/test-run', authMiddleware, checkStorePermission(['manage_notifications']), settingsController.testRunNotifications);
 router.put('/pdf-theme',           authMiddleware, settingsController.updatePdfTheme);
 router.get('/branding',            authMiddleware, settingsController.getBrandingAssets);

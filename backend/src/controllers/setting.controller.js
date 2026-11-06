@@ -326,23 +326,66 @@ export const updateStoreSettings = async (req, res) => {
   }
 };
 
+function cleanOwnerContacts(notifications) {
+  const emails = [];
+  const phones = [];
+  const rawEmails = Array.isArray(notifications?.owner_emails) ? notifications.owner_emails : [];
+  const rawPhones = Array.isArray(notifications?.owner_phones) ? notifications.owner_phones : [];
+  for (const raw of rawEmails) {
+    const value = String(raw || "").trim().toLowerCase();
+    if (!value) continue;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return { error: "invalid_owner_email" };
+    if (!emails.includes(value)) emails.push(value);
+  }
+  for (const raw of rawPhones) {
+    const value = String(raw || "").trim();
+    if (!value) continue;
+    let digits = value.replace(/\D/g, "");
+    if (digits.startsWith("0")) digits = `255${digits.slice(1)}`;
+    else if (digits.length === 9) digits = `255${digits}`;
+    if (digits.length < 11 || digits.length > 15) return { error: "invalid_owner_phone" };
+    if (!phones.includes(digits)) phones.push(digits);
+  }
+  if (emails.length > 3 || phones.length > 3) return { error: "owner_contacts_limit" };
+  return { emails, phones };
+}
+
+function presentNotifications(notifications, developer) {
+  const next = { ...notifications };
+  if (!developer) {
+    delete next.owner_emails;
+    delete next.owner_phones;
+    next.can_edit_owner_contacts = false;
+    return next;
+  }
+  const emails = Array.isArray(next.owner_emails) ? next.owner_emails.slice(0, 3) : [];
+  const phones = Array.isArray(next.owner_phones) ? next.owner_phones.slice(0, 3) : [];
+  while (emails.length < 3) emails.push("");
+  while (phones.length < 3) phones.push("");
+  next.owner_emails = emails;
+  next.owner_phones = phones;
+  next.can_edit_owner_contacts = true;
+  return next;
+}
+
 // ─── GET /api/settings/notifications ─────────────────────────────────────────
 export const getNotificationSettings = async (req, res) => {
   const storeId = req.user.current_store_id;
   const lang = req.headers["x-language"] || req.user.preferred_language || "en";
 
   try {
+    const developer = isDeveloper(req.user);
     const result = await pool.query(
       "SELECT settings FROM store_settings WHERE store_id = $1",
       [storeId]
     );
 
     if (result.rows.length === 0) {
-      return res.status(200).json({ notifications: getDefaultNotifications() });
+      return res.status(200).json({ notifications: presentNotifications(getDefaultNotifications(), developer) });
     }
 
     const notifications = { ...getDefaultNotifications(), ...(result.rows[0].settings?.notifications || {}) };
-    return res.status(200).json({ notifications });
+    return res.status(200).json({ notifications: presentNotifications(notifications, developer) });
   } catch (err) {
     console.error("Get notification settings error:", err.message);
     return respondWithError(req, res, 500, "server_error");
@@ -367,9 +410,24 @@ export const updateNotificationSettings = async (req, res) => {
     );
 
     const currentSettings = existing.rows[0]?.settings || {};
+    const previous = currentSettings.notifications || {};
+    const developer = isDeveloper(req.user);
+    const nextNotifications = { ...getDefaultNotifications(), ...notifications };
+    if (!developer) {
+      nextNotifications.owner_emails = previous.owner_emails || [];
+      nextNotifications.owner_phones = previous.owner_phones || [];
+    } else {
+      const cleaned = cleanOwnerContacts(notifications);
+      if (cleaned.error) {
+        return res.status(400).json({ message: t(cleaned.error, lang) });
+      }
+      nextNotifications.owner_emails = cleaned.emails;
+      nextNotifications.owner_phones = cleaned.phones;
+    }
+    delete nextNotifications.can_edit_owner_contacts;
     const updatedSettings = {
       ...currentSettings,
-      notifications: { ...getDefaultNotifications(), ...notifications },
+      notifications: nextNotifications,
     };
 
     await pool.query(
@@ -385,7 +443,7 @@ export const updateNotificationSettings = async (req, res) => {
 
     return res.status(200).json({
       message: t("settings_updated", lang),
-      notifications: updatedSettings.notifications,
+      notifications: presentNotifications(updatedSettings.notifications, developer),
     });
   } catch (err) {
     console.error("Update notification settings error:", err.message);
