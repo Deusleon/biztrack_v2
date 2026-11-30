@@ -66,7 +66,7 @@ CH = {
             ["Something-went-wrong card","Any page"],
             ["Sign-in pause message","Sign-in page"]]),
   ('h2',"16.14  BizTrack AI"),
-  ('p',"The Dashboard shows a morning brief: yesterday’s sales and profit, what is running low, what is not selling, who still owes the store, and one thing to do today. Bell, Email and SMS stay off until you turn one on. In BizTrack AI, amounts use your currency, the answer names the period, and it links to the page the figures came from. A follow-up such as “why?” keeps those figures. “Prepare a purchase order” and “Prepare a reminder” open the real page with the details filled in. Nothing is saved or sent until you confirm it. If the AI service is down, the verified figures still appear."),
+  ('p',"The Dashboard shows a morning brief: yesterday’s sales and profit, what is running low, what is not selling, who still owes the store, and one thing to do today. In App, Email and SMS stay off until you turn one on. In BizTrack AI, amounts use your currency, the answer names the period, and it links to the page the figures came from. A follow-up such as “why?” keeps those figures. “Prepare a purchase order” and “Prepare a reminder” open the real page with the details filled in. Nothing is saved or sent until you confirm it. If the AI service is down, the verified figures still appear."),
   ]),
 'sw': dict(
   chapter="16  Mapya katika BizTrack Toleo la 2 (Version 2)",

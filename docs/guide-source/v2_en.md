@@ -899,7 +899,7 @@ BizTrack AI is an assistant you can ask about your business in plain language. I
 3. Send it and wait for the answer — you also see the sources used to build it.
 4. Start a new conversation at any time to ask about something else.
 
-> NOTE: The Dashboard also shows a morning brief for yesterday and an AI question box that opens BizTrack AI. Bell, Email and SMS on the brief stay off until you turn one on. In the reports, the explain button describes the figures in plain words (if your role has that permission).
+> NOTE: The Dashboard also shows a morning brief for yesterday and an AI question box that opens BizTrack AI. In App, Email and SMS on the brief stay off until you turn one on. In the reports, the explain button describes the figures in plain words (if your role has that permission).
 
 ## 13.2  The next step
 
