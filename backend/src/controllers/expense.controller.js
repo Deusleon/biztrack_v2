@@ -1,4 +1,5 @@
 import pool from '../config/db.js';
+import { BUSINESS_TIMEZONE } from '../config/businessTime.js';
 import { logActivity } from '../utils/activityLog.js';
 import { respondWithError } from '../utils/response.js';
 // ── List expenses ─────────────────────────────────────────────────────────
@@ -21,12 +22,12 @@ export const getExpenses = async (req, res) => {
 
     if (startDate) {
       params.push(startDate);
-      where += ` AND e.expense_date::date >= $${params.length}::date`;
+      where += ` AND DATE(e.expense_date AT TIME ZONE '${BUSINESS_TIMEZONE}') >= $${params.length}::date`;
     }
 
     if (endDate) {
       params.push(endDate);
-      where += ` AND e.expense_date::date <= $${params.length}::date`;
+      where += ` AND DATE(e.expense_date AT TIME ZONE '${BUSINESS_TIMEZONE}') <= $${params.length}::date`;
     }
 
     if (search) {

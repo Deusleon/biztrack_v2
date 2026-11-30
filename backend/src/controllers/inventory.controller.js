@@ -1,6 +1,7 @@
 import { singleRecordAttachment, pdfQty } from '../utils/recordPdf.js';
 import { createStockValueSnapshot } from '../services/stockValueSnapshot.service.js';
 import pool from '../config/db.js';
+import { dayEndSql, dayStartSql } from '../config/businessTime.js';
 import { logActivity } from '../utils/activityLog.js';
 import { t } from '../utils/translate.js';
 import { getLang } from '../utils/getLang.js';
@@ -1451,13 +1452,13 @@ export const getStockAdjustments = async (req, res) => {
 
     if (startDate) {
       paramCount++;
-      query += ` AND sa.created_at >= $${paramCount}`;
+      query += ` AND sa.created_at >= ${dayStartSql(paramCount)}`;
       params.push(startDate);
     }
 
     if (endDate) {
       paramCount++;
-      query += ` AND sa.created_at < ($${paramCount}::date + interval '1 day')`;
+      query += ` AND sa.created_at < ${dayEndSql(paramCount)}`;
       params.push(endDate);
     }
 
@@ -1491,13 +1492,13 @@ export const getStockAdjustments = async (req, res) => {
 
     if (startDate) {
       countParamCount++;
-      countQuery += ` AND created_at >= $${countParamCount}`;
+      countQuery += ` AND created_at >= ${dayStartSql(countParamCount)}`;
       countParams.push(startDate);
     }
 
     if (endDate) {
       countParamCount++;
-      countQuery += ` AND created_at < ($${countParamCount}::date + interval '1 day')`;
+      countQuery += ` AND created_at < ${dayEndSql(countParamCount)}`;
       countParams.push(endDate);
     }
 

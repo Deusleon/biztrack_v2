@@ -1,4 +1,5 @@
 import { resolveDefaultPriceCategory, saveBatchPrice } from '../utils/priceCategory.js';
+import { dayEndSql, dayStartSql } from '../config/businessTime.js';
 import pool from '../config/db.js';
 import { getLang } from '../utils/getLang.js';
 import { t } from '../utils/translate.js';
@@ -387,13 +388,14 @@ export const getPurchaseOrders = async (req, res) => {
     }
 
     if (from_date) {
-      whereClause += ` AND po.order_date >= $${paramIndex}`;
+      whereClause += ` AND po.order_date >= ${dayStartSql(paramIndex)}`;
       params.push(from_date);
       paramIndex++;
     }
 
     if (to_date) {
-      whereClause += ` AND po.order_date <= $${paramIndex}`;
+      // 2026-11-30 means the whole Dar es Salaam day, through midnight at the start of the next day.
+      whereClause += ` AND po.order_date < ${dayEndSql(paramIndex)}`;
       params.push(to_date);
       paramIndex++;
     }
@@ -994,7 +996,7 @@ export const getGRNs = async (req, res) => {
     }
 
     if (to_date) {
-      whereClause += ` AND grn.received_date <= $${paramIndex}`;
+      whereClause += ` AND grn.received_date < ($${paramIndex}::date + INTERVAL '1 day')`;
       params.push(to_date);
       paramIndex++;
     }

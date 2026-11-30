@@ -1,4 +1,5 @@
 import { singleRecordAttachment, pdfMoney } from '../utils/recordPdf.js';
+import { dayEndSql, dayStartSql } from '../config/businessTime.js';
 import pool from '../config/db.js';
 import { getLang } from '../utils/getLang.js';
 import { t } from '../utils/translate.js';
@@ -566,7 +567,7 @@ export const getSupplierPayments = async (req, res) => {
         }
 
         if (to_date) {
-            whereClause += ` AND sp.payment_date <= $${paramIndex}`;
+            whereClause += ` AND sp.payment_date < ($${paramIndex}::date + INTERVAL '1 day')`;
             params.push(to_date);
             paramIndex++;
         }
@@ -935,7 +936,7 @@ export const getSupplierReturns = async (req, res) => {
         }
 
         if (to_date) {
-            whereClause += ` AND sr.return_date <= $${paramIndex}`;
+            whereClause += ` AND sr.return_date < ($${paramIndex}::date + INTERVAL '1 day')`;
             params.push(to_date);
             paramIndex++;
         }
@@ -1614,7 +1615,7 @@ export const getSupplierStatement = async (req, res) => {
         const params = [storeId, supplierId];
 
         if (from_date && to_date) {
-            dateFilter = ' AND created_at BETWEEN $3 AND $4';
+            dateFilter = ` AND created_at >= ${dayStartSql(3)} AND created_at < ${dayEndSql(4)}`;
             params.push(from_date, to_date);
         }
 

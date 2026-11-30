@@ -1,4 +1,5 @@
 import pool from '../config/db.js';
+import { dayEndSql, dayStartSql } from '../config/businessTime.js';
 import { t } from '../utils/translate.js';
 import { getLang } from '../utils/getLang.js';
 import { respondWithError } from '../utils/response.js';
@@ -71,13 +72,13 @@ export const getStockMovementsByType = async (req, res) => {
 
     if (startDate) {
       paramCount++;
-      query += ` AND im.created_at >= $${paramCount}`;
+      query += ` AND im.created_at >= ${dayStartSql(paramCount)}`;
       params.push(startDate);
     }
 
     if (endDate) {
       paramCount++;
-      query += ` AND im.created_at < ($${paramCount}::date + interval '1 day')`;
+      query += ` AND im.created_at < ${dayEndSql(paramCount)}`;
       params.push(endDate);
     }
 
@@ -124,13 +125,13 @@ export const getStockMovementsByType = async (req, res) => {
 
     if (startDate) {
       countParamCount++;
-      countQuery += ` AND im.created_at >= $${countParamCount}`;
+      countQuery += ` AND im.created_at >= ${dayStartSql(countParamCount)}`;
       countParams.push(startDate);
     }
 
     if (endDate) {
       countParamCount++;
-      countQuery += ` AND im.created_at < ($${countParamCount}::date + interval '1 day')`;
+      countQuery += ` AND im.created_at < ${dayEndSql(countParamCount)}`;
       countParams.push(endDate);
     }
 
@@ -547,13 +548,13 @@ export const getStockCountHistory = async (req, res) => {
 
     if (startDate) {
       paramCount++;
-      query += ` AND st.created_at >= $${paramCount}`;
+      query += ` AND st.created_at >= ${dayStartSql(paramCount)}`;
       params.push(startDate);
     }
 
     if (endDate) {
       paramCount++;
-      query += ` AND st.created_at < ($${paramCount}::date + interval '1 day')`;
+      query += ` AND st.created_at < ${dayEndSql(paramCount)}`;
       params.push(endDate);
     }
 
@@ -567,12 +568,12 @@ export const getStockCountHistory = async (req, res) => {
     const countParams = [storeId];
 
     if (startDate) {
-      countQuery += ` AND created_at >= $2`;
+      countQuery += ` AND created_at >= ${dayStartSql(2)}`;
       countParams.push(startDate);
     }
 
     if (endDate) {
-      countQuery += ` AND created_at < ($${countParams.length + 1}::date + interval '1 day')`;
+      countQuery += ` AND created_at < ${dayEndSql(countParams.length + 1)}`;
       countParams.push(endDate);
     }
 

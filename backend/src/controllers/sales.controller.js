@@ -1,4 +1,5 @@
 import pool from '../config/db.js';
+import { BUSINESS_TIMEZONE } from '../config/businessTime.js';
 import { t } from '../utils/translate.js';
 import { getLang } from '../utils/getLang.js';
 import { respondWithError } from '../utils/response.js';
@@ -12,6 +13,8 @@ import { hasPermission } from '../middlewares/checkPermission.js';
 // =====================================================
 // HELPER FUNCTIONS
 // =====================================================
+
+const darDate = (expr) => `DATE(${expr} AT TIME ZONE '${BUSINESS_TIMEZONE}')`;
 
 function discountRequested(items, totalDiscount) {
   if (Number(totalDiscount) > 0) return true;
@@ -1827,11 +1830,11 @@ export const getCreditSales = async (req, res) => {
     }
     if (startDate) {
       innerParams.push(startDate);
-      innerQuery += ` AND DATE(cs.created_at) >= $${innerParams.length}::date`;
+      innerQuery += ` AND ${darDate('cs.created_at')} >= $${innerParams.length}::date`;
     }
     if (endDate) {
       innerParams.push(endDate);
-      innerQuery += ` AND DATE(cs.created_at) <= $${innerParams.length}::date`;
+      innerQuery += ` AND ${darDate('cs.created_at')} <= $${innerParams.length}::date`;
     }
 
     // Wrap in outer query to filter by computed status + search
@@ -1857,7 +1860,7 @@ export const getCreditSales = async (req, res) => {
         COALESCE(SUM(amount_due) FILTER (WHERE status NOT IN ('paid','cancelled')), 0) AS total_outstanding,
         COALESCE(SUM(amount_due) FILTER (WHERE status = 'overdue'), 0) AS total_overdue,
         COUNT(*) FILTER (WHERE status = 'overdue') AS overdue_count,
-        COALESCE(SUM(amount_paid) FILTER (WHERE DATE(updated_at) = CURRENT_DATE), 0) AS collected_today
+        COALESCE(SUM(amount_paid) FILTER (WHERE ${darDate('updated_at')} = (CURRENT_TIMESTAMP AT TIME ZONE '${BUSINESS_TIMEZONE}')::date), 0) AS collected_today
       FROM (${innerQuery}) AS computed${outerWhere}`;
 
     const summaryResult = await pool.query(summaryQuery, outerParams);
@@ -2212,12 +2215,12 @@ export const getSalesHistory = async (req, res) => {
 
     if (startDate) {
       params.push(startDate);
-      baseWhere += ` AND DATE(p.sales_date) >= $${params.length}::date`;
+      baseWhere += ` AND ${darDate('p.sales_date')} >= $${params.length}::date`;
     }
 
     if (endDate) {
       params.push(endDate);
-      baseWhere += ` AND DATE(p.sales_date) <= $${params.length}::date`;
+      baseWhere += ` AND ${darDate('p.sales_date')} <= $${params.length}::date`;
     }
 
     if (search) {
@@ -2755,13 +2758,13 @@ export const getSalesReturns = async (req, res) => {
 
     if (startDate) {
       paramCount++;
-      baseWhere += ` AND DATE(sr.created_at) >= $${paramCount}::date`;
+      baseWhere += ` AND ${darDate('sr.created_at')} >= $${paramCount}::date`;
       baseParams.push(startDate);
     }
 
     if (endDate) {
       paramCount++;
-      baseWhere += ` AND DATE(sr.created_at) <= $${paramCount}::date`;
+      baseWhere += ` AND ${darDate('sr.created_at')} <= $${paramCount}::date`;
       baseParams.push(endDate);
     }
 
@@ -4604,7 +4607,7 @@ export const updateSalesDate = async (req, res) => {
       `UPDATE credit_sales
        SET due_date = CASE
              WHEN due_date IS NULL THEN NULL
-             ELSE due_date + (($1::date - DATE($2::timestamptz)) * INTERVAL '1 day')
+             ELSE due_date + (($1::date - ${darDate('$2::timestamptz')}) * INTERVAL '1 day')
            END,
            created_at = ${atNoon("$5")}
        WHERE invoice_number = $3 AND store_id = $4`,

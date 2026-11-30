@@ -1,3 +1,4 @@
+import './config/businessTime.js';
 import * as _n1 from 'express';
 const express = _n1.default ?? _n1;
 import * as _n2 from 'cors';

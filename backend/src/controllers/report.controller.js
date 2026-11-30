@@ -1,17 +1,19 @@
 // path: backend/controllers/report.controller.js
 import pool from '../config/db.js';
 import { respondWithError } from '../utils/response.js';
+import { BUSINESS_TIMEZONE } from '../config/businessTime.js';
+const darDay = (columnAlias) => `DATE(${columnAlias} AT TIME ZONE '${BUSINESS_TIMEZONE}')`;
 const toDateClause = ({ startDate, endDate, columnAlias = 'created_at', params }) => {
   let where = '';
 
   if (startDate) {
     params.push(startDate);
-    where += ` AND DATE(${columnAlias}) >= $${params.length}::date`;
+    where += ` AND ${darDay(columnAlias)} >= $${params.length}::date`;
   }
 
   if (endDate) {
     params.push(endDate);
-    where += ` AND DATE(${columnAlias}) <= $${params.length}::date`;
+    where += ` AND ${darDay(columnAlias)} <= $${params.length}::date`;
   }
 
   return where;
@@ -544,7 +546,7 @@ export const getSalesComparisonReport = async (req, res) => {
 
     const dataResult = await pool.query(
       `SELECT
-          DATE(p.sales_date) AS sale_date,
+          ${darDay('p.sales_date')} AS sale_date,
 
           COUNT(DISTINCT p.invoice_number) AS total_invoices,
 
@@ -587,7 +589,7 @@ export const getSalesComparisonReport = async (req, res) => {
 
        ${where}
 
-       GROUP BY DATE(p.sales_date)
+       GROUP BY ${darDay('p.sales_date')}
 
        ORDER BY sale_date DESC`,
       params,
@@ -632,13 +634,13 @@ export const getSalesComparisonReport = async (req, res) => {
             FILTER (WHERE LOWER(p.sale_type) = 'credit')
             AS credit_invoices,
 
-          COUNT(DISTINCT DATE(p.sales_date)) AS total_days,
+          COUNT(DISTINCT ${darDay('p.sales_date')}) AS total_days,
 
           CASE
-            WHEN COUNT(DISTINCT DATE(p.sales_date)) > 0
+            WHEN COUNT(DISTINCT ${darDay('p.sales_date')}) > 0
             THEN
               SUM(p.total_amount)
-              / COUNT(DISTINCT DATE(p.sales_date))
+              / COUNT(DISTINCT ${darDay('p.sales_date')})
             ELSE 0
           END AS average_daily_sales
 
@@ -2236,21 +2238,21 @@ export const getPurchaseTrendsReport = async (req, res) => {
 
     const dataResult = await pool.query(
       `SELECT
-          DATE(po.order_date)                   AS order_date,
+          ${darDay('po.order_date')}                   AS order_date,
           COUNT(po.id)                          AS total_orders,
           COALESCE(SUM(po.total_amount), 0)     AS total_amount,
           COUNT(po.id) FILTER (WHERE po.status = 'received') AS received_orders,
           COALESCE(AVG(po.total_amount), 0)     AS avg_order_value
        FROM purchase_orders po
        ${where}
-       GROUP BY DATE(po.order_date)
+       GROUP BY ${darDay('po.order_date')}
        ORDER BY order_date DESC`,
       params,
     );
 
     const summaryResult = await pool.query(
       `SELECT
-          COUNT(DISTINCT DATE(po.order_date))   AS total_days,
+          COUNT(DISTINCT ${darDay('po.order_date')})   AS total_days,
           COUNT(po.id)                          AS total_orders,
           COALESCE(SUM(po.total_amount), 0)     AS total_amount,
           COALESCE(AVG(po.total_amount), 0)     AS avg_order_value
@@ -2417,11 +2419,11 @@ export const getSupplierPerformanceReport = async (req, res) => {
 
     if (startDate) {
       params.push(startDate);
-      dateFilter += ` AND DATE(po.order_date) >= $${params.length}::date`;
+      dateFilter += ` AND ${darDay('po.order_date')} >= $${params.length}::date`;
     }
     if (endDate) {
       params.push(endDate);
-      dateFilter += ` AND DATE(po.order_date) <= $${params.length}::date`;
+      dateFilter += ` AND ${darDay('po.order_date')} <= $${params.length}::date`;
     }
 
     const dataResult = await pool.query(
@@ -2989,11 +2991,11 @@ export const getDeadStockReport = async (req, res) => {
     let dateWhere = '';
     if (startDate) {
       params.push(startDate);
-      dateWhere += ` AND DATE(im2.created_at) >= $${params.length}::date`;
+      dateWhere += ` AND ${darDay('im2.created_at')} >= $${params.length}::date`;
     }
     if (endDate) {
       params.push(endDate);
-      dateWhere += ` AND DATE(im2.created_at) <= $${params.length}::date`;
+      dateWhere += ` AND ${darDay('im2.created_at')} <= $${params.length}::date`;
     }
 
     const dataResult = await pool.query(
@@ -4144,10 +4146,10 @@ export const getProfitTrendsReport = async (req, res) => {
     });
 
     const allowedGroupings = {
-      day: 'DATE(p.sales_date)',
-      week: "DATE_TRUNC('week', p.sales_date)",
-      month: "DATE_TRUNC('month', p.sales_date)",
-      year: "DATE_TRUNC('year', p.sales_date)",
+      day: darDay('p.sales_date'),
+      week: `DATE_TRUNC('week', p.sales_date AT TIME ZONE '${BUSINESS_TIMEZONE}')`,
+      month: `DATE_TRUNC('month', p.sales_date AT TIME ZONE '${BUSINESS_TIMEZONE}')`,
+      year: `DATE_TRUNC('year', p.sales_date AT TIME ZONE '${BUSINESS_TIMEZONE}')`,
     };
 
     const dateGrouping =

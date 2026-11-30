@@ -1,4 +1,5 @@
 import pool from '../config/db.js';
+import { dayEndSql, dayStartSql } from '../config/businessTime.js';
 import { t } from '../utils/translate.js';
 import { respondWithError } from '../utils/response.js';
 import { getLang } from '../utils/getLang.js';
@@ -457,12 +458,14 @@ export const getSystemLogs = async (req, res) => {
       params.push(filterUserId);
     }
     if (dateFrom) {
-      conditions.push(`sl.created_at >= $${paramIdx++}`);
+      conditions.push(`sl.created_at >= ${dayStartSql(paramIdx)}`);
       params.push(dateFrom);
+      paramIdx++;
     }
     if (dateTo) {
-      conditions.push(`sl.created_at <= $${paramIdx++}`);
-      params.push(dateTo + " 23:59:59");
+      conditions.push(`sl.created_at < ${dayEndSql(paramIdx)}`);
+      params.push(dateTo);
+      paramIdx++;
     }
 
     const whereClause = conditions.join(" AND ");

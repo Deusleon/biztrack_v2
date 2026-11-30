@@ -1,5 +1,12 @@
 import pool from '../config/db.js';
 import { respondWithError } from '../utils/response.js';
+import { BUSINESS_TIMEZONE } from '../config/businessTime.js';
+
+// Midnight and month start in Dar es Salaam, as real instants, so "today" does
+// not follow the database server's timezone.
+const darNow = `(CURRENT_TIMESTAMP AT TIME ZONE '${BUSINESS_TIMEZONE}')`;
+const darToday = `((${darNow})::date::timestamp AT TIME ZONE '${BUSINESS_TIMEZONE}')`;
+const darMonth = `(DATE_TRUNC('month', ${darNow}) AT TIME ZONE '${BUSINESS_TIMEZONE}')`;
 // Runs independent queries in parallel, but never more than `limit` at once, so
 // one dashboard load cannot grab the whole connection pool from other users.
 async function runQueries(queries, limit = 4) {
@@ -44,7 +51,7 @@ export const getDashboardStats = async (req, res) => {
          COALESCE(SUM(p.amount_due),    0)::numeric AS amount_due
        FROM payments p
        WHERE p.store_id = $1
-         AND p.sales_date >= CURRENT_DATE AND p.sales_date < CURRENT_DATE + 1`, [storeId]],
+         AND p.sales_date >= ${darToday} AND p.sales_date < ${darToday} + INTERVAL '1 day'`, [storeId]],
       // yesterdayRes
       [`SELECT
          COUNT(*)::int                              AS sales_count,
@@ -52,7 +59,7 @@ export const getDashboardStats = async (req, res) => {
          COALESCE(SUM(p.subtotal - p.total_discount), 0)::numeric AS net_sales
        FROM payments p
        WHERE p.store_id = $1
-         AND p.sales_date >= CURRENT_DATE - 1 AND p.sales_date < CURRENT_DATE`, [storeId]],
+         AND p.sales_date >= ${darToday} - INTERVAL '1 day' AND p.sales_date < ${darToday}`, [storeId]],
       // monthRes
       [`SELECT
          COUNT(*)::int                              AS sales_count,
@@ -60,16 +67,16 @@ export const getDashboardStats = async (req, res) => {
          COALESCE(SUM(p.subtotal - p.total_discount), 0)::numeric AS net_sales
        FROM payments p
        WHERE p.store_id = $1
-         AND p.sales_date >= DATE_TRUNC('month', CURRENT_DATE) AND p.sales_date < DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'`, [storeId]],
+         AND p.sales_date >= ${darMonth} AND p.sales_date < ${darMonth} + INTERVAL '1 month'`, [storeId]],
       // trendRes
       [`SELECT
-         TO_CHAR(p.sales_date, 'YYYY-MM-DD') AS day,
+         TO_CHAR(p.sales_date AT TIME ZONE '${BUSINESS_TIMEZONE}', 'YYYY-MM-DD') AS day,
          COALESCE(SUM(p.total_amount - p.total_vat), 0)::numeric AS revenue,
          COUNT(*)::int                             AS sales_count
        FROM payments p
        WHERE p.store_id = $1
-         AND p.sales_date >= CURRENT_DATE - 6
-       GROUP BY TO_CHAR(p.sales_date, 'YYYY-MM-DD')
+         AND p.sales_date >= ${darToday} - INTERVAL '6 days'
+       GROUP BY TO_CHAR(p.sales_date AT TIME ZONE '${BUSINESS_TIMEZONE}', 'YYYY-MM-DD')
        ORDER BY day ASC`, [storeId]],
       // recentSalesRes
       [`SELECT DISTINCT ON (p.invoice_number)
@@ -109,7 +116,7 @@ export const getDashboardStats = async (req, res) => {
        LEFT JOIN product_categories pc ON pr.category_id = pc.id
        WHERE c.store_id = $1
          AND c.status   = 'Sold'
-         AND py.sales_date >= CURRENT_DATE - 30
+         AND py.sales_date >= ${darToday} - INTERVAL '30 days'
        GROUP BY pr.id, pr.name, pc.name
        ORDER BY total_sold DESC
        LIMIT 5`, [storeId]],
@@ -120,7 +127,7 @@ export const getDashboardStats = async (req, res) => {
        JOIN inventory_batches ib ON im.batch_id = ib.id
        WHERE im.store_id = $1
          AND im.note ILIKE 'Sold in invoice%'
-         AND im.transaction_date >= CURRENT_DATE AND im.transaction_date < CURRENT_DATE + 1`, [storeId]],
+         AND im.transaction_date >= ${darToday} AND im.transaction_date < ${darToday} + INTERVAL '1 day'`, [storeId]],
       // yesterdayCogsRes
       [`SELECT
          COALESCE(SUM(im.quantity * COALESCE(ib.cost_price, 0)), 0)::numeric AS cogs
@@ -128,7 +135,7 @@ export const getDashboardStats = async (req, res) => {
        JOIN inventory_batches ib ON im.batch_id = ib.id
        WHERE im.store_id = $1
          AND im.note ILIKE 'Sold in invoice%'
-         AND im.transaction_date >= CURRENT_DATE - 1 AND im.transaction_date < CURRENT_DATE`, [storeId]],
+         AND im.transaction_date >= ${darToday} - INTERVAL '1 day' AND im.transaction_date < ${darToday}`, [storeId]],
       // monthCogsRes
       [`SELECT
          COALESCE(SUM(im.quantity * COALESCE(ib.cost_price, 0)), 0)::numeric AS cogs
@@ -136,7 +143,7 @@ export const getDashboardStats = async (req, res) => {
        JOIN inventory_batches ib ON im.batch_id = ib.id
        WHERE im.store_id = $1
          AND im.note ILIKE 'Sold in invoice%'
-         AND im.transaction_date >= DATE_TRUNC('month', CURRENT_DATE) AND im.transaction_date < DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'`, [storeId]],
+         AND im.transaction_date >= ${darMonth} AND im.transaction_date < ${darMonth} + INTERVAL '1 month'`, [storeId]],
       // paymentBreakdownRes (kept for API compatibility; dashboard UI shows monthly statistics instead)
       [`SELECT
          p.payment_method,
@@ -144,50 +151,50 @@ export const getDashboardStats = async (req, res) => {
          COALESCE(SUM(p.total_amount), 0)::numeric AS total
        FROM payments p
        WHERE p.store_id = $1
-         AND p.sales_date >= CURRENT_DATE AND p.sales_date < CURRENT_DATE + 1
+         AND p.sales_date >= ${darToday} AND p.sales_date < ${darToday} + INTERVAL '1 day'
        GROUP BY p.payment_method
        ORDER BY total DESC`, [storeId]],
       // todayExpensesRes
       [`SELECT COALESCE(SUM(amount), 0)::numeric AS total_expenses
        FROM expenses
        WHERE store_id = $1
-         AND expense_date >= CURRENT_DATE AND expense_date < CURRENT_DATE + 1`, [storeId]],
+         AND DATE(expense_date AT TIME ZONE '${BUSINESS_TIMEZONE}') >= ${darNow}::date AND DATE(expense_date AT TIME ZONE '${BUSINESS_TIMEZONE}') < ${darNow}::date + 1`, [storeId]],
       // yesterdayExpensesRes
       [`SELECT COALESCE(SUM(amount), 0)::numeric AS total_expenses
        FROM expenses
        WHERE store_id = $1
-         AND expense_date >= CURRENT_DATE - 1 AND expense_date < CURRENT_DATE`, [storeId]],
+         AND DATE(expense_date AT TIME ZONE '${BUSINESS_TIMEZONE}') >= ${darNow}::date - 1 AND DATE(expense_date AT TIME ZONE '${BUSINESS_TIMEZONE}') < ${darNow}::date`, [storeId]],
       // monthExpensesRes
       [`SELECT COALESCE(SUM(amount), 0)::numeric AS total_expenses
        FROM expenses
        WHERE store_id = $1
-         AND expense_date >= DATE_TRUNC('month', CURRENT_DATE) AND expense_date < DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'`, [storeId]],
+         AND DATE(expense_date AT TIME ZONE '${BUSINESS_TIMEZONE}') >= DATE_TRUNC('month', ${darNow})::date AND DATE(expense_date AT TIME ZONE '${BUSINESS_TIMEZONE}') < (DATE_TRUNC('month', ${darNow}) + INTERVAL '1 month')::date`, [storeId]],
       // last30dRevenueRes
       [`SELECT
-         COUNT(DISTINCT p.sales_date::date)::int   AS active_days,
+         COUNT(DISTINCT DATE(p.sales_date AT TIME ZONE '${BUSINESS_TIMEZONE}'))::int   AS active_days,
          COALESCE(SUM(p.total_amount - p.total_vat), 0)::numeric AS revenue
        FROM payments p
        WHERE p.store_id = $1
-         AND p.sales_date >= CURRENT_DATE - 29`, [storeId]],
+         AND p.sales_date >= ${darToday} - INTERVAL '29 days'`, [storeId]],
       // last30dCogsRes
       [`SELECT COALESCE(SUM(im.quantity * COALESCE(ib.cost_price, 0)), 0)::numeric AS cogs
        FROM inventory_movements im
        JOIN inventory_batches ib ON im.batch_id = ib.id
        WHERE im.store_id = $1
          AND im.note ILIKE 'Sold in invoice%'
-         AND im.transaction_date >= CURRENT_DATE - 29`, [storeId]],
+         AND im.transaction_date >= ${darToday} - INTERVAL '29 days'`, [storeId]],
       // last30dExpensesRes
       [`SELECT COALESCE(SUM(amount), 0)::numeric AS expenses
        FROM expenses
        WHERE store_id = $1
-         AND expense_date >= CURRENT_DATE - 29`, [storeId]],
+         AND DATE(expense_date AT TIME ZONE '${BUSINESS_TIMEZONE}') >= ${darNow}::date - 29`, [storeId]],
       // last3mStatsRes
       [`SELECT
-         COUNT(DISTINCT DATE_TRUNC('month', p.sales_date))::int AS active_months,
+         COUNT(DISTINCT DATE_TRUNC('month', p.sales_date AT TIME ZONE '${BUSINESS_TIMEZONE}'))::int AS active_months,
          COALESCE(SUM(p.total_amount - p.total_vat), 0)::numeric              AS revenue
        FROM payments p
        WHERE p.store_id = $1
-         AND p.sales_date >= DATE_TRUNC('month', CURRENT_DATE - INTERVAL '2 months')`, [storeId]],
+         AND p.sales_date >= (DATE_TRUNC('month', ${darNow} - INTERVAL '2 months') AT TIME ZONE '${BUSINESS_TIMEZONE}')`, [storeId]],
     ]);
 
 
