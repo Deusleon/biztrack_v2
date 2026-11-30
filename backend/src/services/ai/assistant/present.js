@@ -108,8 +108,8 @@ function actionsFor(results, lang = 'en', format = {}) {
         phone: debtor.phone || '',
         name,
         message: lang === 'sw'
-          ? `Habari ${name}, una deni la ${balance}. Tafadhali lipa unapoweza.`
-          : `Hello ${name}, your balance is ${balance}. Please pay when you can.`,
+          ? `Habari ${name}, una deni la ${balance}. Tafadhali lipa kwa wakati.`
+          : `Hello ${name}, your debt is ${balance}. Please pay on time.`,
       },
     });
   }
@@ -251,8 +251,8 @@ function briefAction(data, lang = 'en', format = {}) {
         phone: debtor.phone || '',
         name,
         message: lang === 'sw'
-          ? `Habari ${name}, una deni la ${balance}. Tafadhali lipa unapoweza.`
-          : `Hello ${name}, your balance is ${balance}. Please pay when you can.`,
+          ? `Habari ${name}, una deni la ${balance}. Tafadhali lipa kwa wakati.`
+          : `Hello ${name}, your debt is ${balance}. Please pay on time.`,
       },
     };
   }
@@ -274,7 +274,7 @@ function chooseBriefAction(data, lang) {
       ? 'Kagua bidhaa ambazo haziuuzi na uamue kama zipunguzwe bei.'
       : 'Review the products that are not selling and decide whether to reduce the price.';
   }
-  return lang === 'sw' ? 'Endelea na mauzo ya leo na ufuatilie hisa jioni.' : 'Carry on with today’s sales and check stock again this evening.';
+  return lang === 'sw' ? 'Endelea na mauzo ya leo na ufuatilie stoku jioni.' : 'Carry on with today’s sales and check stock again this evening.';
 }
 
 function composeBrief(lang, format, data) {
