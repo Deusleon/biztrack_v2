@@ -9,9 +9,10 @@ import { useToast } from '../contexts/ToastContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { supportService } from '../services/api';
 import { t } from '../utils/i18n';
+import { formatDateTime } from '../utils/dateFormat';
 
 const CATEGORIES = ['question', 'bug', 'billing', 'feature_request', 'other'];
-const when = (v) => (v ? new Date(v).toLocaleString() : '—');
+const when = (v) => (v ? formatDateTime(v) : '—');
 
 /** "Help & support" for everybody signed in: write to the BizTrack team and follow your own tickets and their answers. */
 export default function SupportWidget({ isOpen, onClose }) {

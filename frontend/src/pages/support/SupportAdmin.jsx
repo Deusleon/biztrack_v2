@@ -7,10 +7,11 @@ import { supportService } from '../../services/api';
 import useLiveRefresh from '../../hooks/useLiveRefresh';
 import { Button, Input, Loader, Select, Textarea } from '../../components/ui';
 import { t } from '../../utils/i18n';
+import { formatDateTime } from '../../utils/dateFormat';
 
 const STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
 const TONE = { open: 'bg-red-50 text-red-700', in_progress: 'bg-amber-50 text-amber-700', resolved: 'bg-green-50 text-green-700', closed: 'bg-gray-100 text-gray-600' };
-const when = (v) => (v ? new Date(v).toLocaleString() : '—');
+const when = (v) => (v ? formatDateTime(v) : '—');
 const span = (sec, lang) => { if (sec == null) return '—'; const m = Math.round(sec / 60); return m < 60 ? `${m} ${t('minutes_short', lang)}` : m < 1440 ? `${(m / 60).toFixed(1)} ${t('hours_short', lang)}` : `${(m / 1440).toFixed(1)} ${t('days', lang)}`; };
 
 /** The help desk for the people who run BizTrack (SUPPORT_ADMIN_EMAILS): every ticket from every store, reply, internal notes, status. */

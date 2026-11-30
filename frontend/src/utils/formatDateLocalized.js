@@ -1,21 +1,21 @@
 import { t } from "./i18n";
+import { resolveParts } from "./businessTime";
 
 export const formatDateLocalized = (isoDate, settings = {}) => {
     if (!isoDate) return "";
 
-    // Convert to date
-    const date = new Date(isoDate);
-    date.setHours(date.getHours());
+    const parts = resolveParts(isoDate);
+    if (!parts) return "";
 
     const monthKeys = [
         "jan", "feb", "mar", "apr", "may", "jun",
         "jul", "aug", "sep", "oct", "nov", "dec"
     ];
 
-    const day = date.getDate().toString().padStart(2, "0");
-    const month = (date.getMonth() + 1).toString().padStart(2, "0");
-    const year = date.getFullYear();
-    const monthFull = t(`months.${monthKeys[date.getMonth()]}`);
+    const day = String(parts.day).padStart(2, "0");
+    const month = String(parts.month).padStart(2, "0");
+    const year = parts.year;
+    const monthFull = t(`months.${monthKeys[parts.month - 1]}`);
     const monthShort = monthFull.substring(0, 3); // e.g., "Jan"
 
     // Get date format from settings (default: 1 = DD-MM-YYYY). Coerce to string so
@@ -53,8 +53,8 @@ export const formatDateLocalized = (isoDate, settings = {}) => {
     // Get time format from settings (default: 12)
     const timeFormat = settings.defaultTimeFormat || "12";
     
-    let hours = date.getHours();
-    const minutes = date.getMinutes().toString().padStart(2, "0");
+    let hours = parts.hour;
+    const minutes = String(parts.minute).padStart(2, "0");
     let timeString;
 
     if (timeFormat === "24") {

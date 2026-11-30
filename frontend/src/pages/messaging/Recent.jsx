@@ -14,9 +14,9 @@ import FormModal from '../../components/ui/FormModal';
 import { PStatus } from '../purchases/common';
 import { dateTime } from './common';
 import { t } from '../../utils/i18n';
+import { calendarDay as localDay } from '../../utils/businessTime';
 
 const PAGE = 25;
-const localDay = (v) => { const d = new Date(v); if (Number.isNaN(d.getTime())) return ''; const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 export default function Recent() {
   const { can } = useAuth();
   const { currentStore } = useStore();

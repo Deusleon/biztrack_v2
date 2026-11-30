@@ -16,6 +16,7 @@ import { FilterBar, StatusBadge, DetailGrid, toPaging, dateOnly } from './common
 import { formatCurrency } from '../../utils/numberUtils';
 import { printReceiptViaQz } from '../../utils/qzReceipt';
 import { t } from '../../utils/i18n';
+import { calendarDay } from '../../utils/businessTime';
 
 const fetchSales = async ({ page, limit, search, saleType, startDate, endDate }) => {
   const r = await salesService.history({ page, limit, search: search || undefined, saleType: saleType || undefined, startDate: startDate || undefined, endDate: endDate || undefined });
@@ -34,13 +35,7 @@ export default function History() {
   const [editDate, setEditDate] = useState(null); // { invoice, value }
   const [savingDate, setSavingDate] = useState(false);
   const money = (v) => formatCurrency(Number(v) || 0, settings);
-  // The date picker needs the local calendar day. Slicing an ISO timestamp takes the UTC day, which is the previous evening here.
-  const calendarDay = (v) => {
-    if (!v) return '';
-    const d = new Date(v);
-    if (Number.isNaN(d.getTime())) return String(v).slice(0, 10);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
+  // The date picker needs the Dar es Salaam calendar day. Slicing an ISO timestamp takes the UTC day.
   const canEditDate = can('edit_sales_date');
 
   const open = async (s, then) => {

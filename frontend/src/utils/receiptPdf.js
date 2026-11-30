@@ -2,6 +2,7 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { t } from "@/utils/i18n";
 import { formatDateLocalized } from "@/utils/formatDateLocalized";
+import { businessParts } from "@/utils/businessTime";
 import { formatCurrency } from "@/utils/numberUtils";
 import { buildReceiptVerifyUrl, generateReceiptQrDataUrl } from "./receiptVerify";
 import { pdfDesignId, themePrimary } from "./pdfDesign";
@@ -139,8 +140,10 @@ function renderDocumentReceipt(data, receiptSize) {
     });
   };
 
-  const _now = new Date();
-  const formattedDate = new Date().toLocaleString("en-GB").replace(",", "");
+  const stamp = businessParts(new Date());
+  const formattedDate = stamp
+    ? `${String(stamp.day).padStart(2, "0")}/${String(stamp.month).padStart(2, "0")}/${stamp.year} ${String(stamp.hour).padStart(2, "0")}:${String(stamp.minute).padStart(2, "0")}:${String(stamp.second).padStart(2, "0")}`
+    : "";
 
   const bodyFs = isA4 ? 10 : 9;
   const headFs = isA4 ? 14 : 12;
@@ -619,19 +622,20 @@ function renderReceipt(pageHeight, data, receiptSize) {
     return num.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   };
 
-  const now = new Date();
-  const formatted =
-    String(now.getDate()).padStart(2, "0") +
-    "/" +
-    String(now.getMonth() + 1).padStart(2, "0") +
-    "/" +
-    now.getFullYear() +
-    " " +
-    String(now.getHours()).padStart(2, "0") +
-    ":" +
-    String(now.getMinutes()).padStart(2, "0") +
-    ":" +
-    String(now.getSeconds()).padStart(2, "0");
+  const now = businessParts(new Date());
+  const formatted = now
+    ? String(now.day).padStart(2, "0") +
+      "/" +
+      String(now.month).padStart(2, "0") +
+      "/" +
+      now.year +
+      " " +
+      String(now.hour).padStart(2, "0") +
+      ":" +
+      String(now.minute).padStart(2, "0") +
+      ":" +
+      String(now.second).padStart(2, "0")
+    : "";
 
 
   /** Print centered text, returns nothing, advances y. */

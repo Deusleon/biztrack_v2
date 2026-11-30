@@ -3,6 +3,8 @@ import { Input, Select, DatePicker } from '../../components/ui';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { t } from '../../utils/i18n';
 import { formatDateOnly } from '../../utils/formatDateLocalized';
+import { calendarDay } from '../../utils/businessTime';
+import { formatDateTime } from '../../utils/dateFormat';
 
 const TONES = { green: 'bg-green-50 text-green-700', red: 'bg-red-50 text-red-700', amber: 'bg-amber-50 text-amber-700', gray: 'bg-gray-100 text-gray-600', blue: 'bg-blue-50 text-blue-700' };
 const STATUS_TONE = { paid: 'green', completed: 'green', approved: 'green', active: 'green', sold: 'green', cash: 'green', partial_paid: 'amber', partial: 'amber', pending: 'amber', saved: 'amber', onprocess: 'amber', credit: 'blue', partly_returned: 'amber', returned: 'red', overdue: 'red', unpaid: 'red', not_paid: 'red', rejected: 'red', cancelled: 'red', canceled: 'red' };
@@ -37,7 +39,7 @@ export const dateOnly = (v, settings) => {
     // lazy import avoided — use formatDateOnly via dynamic would be async; import at top
     return formatDateOnly(v, settings);
   }
-  return String(v).slice(0, 10);
+  return calendarDay(v);
 };
 
 const SYSTEM_NOTE = /^order_modified_on_(.+)_by_[0-9a-f-]{36}$/i;
@@ -47,7 +49,7 @@ export const readableNote = (note, lang) => {
   const match = String(note).match(SYSTEM_NOTE);
   if (!match) return note;
   const when = new Date(match[1]);
-  const date = Number.isNaN(when.getTime()) ? match[1].replace('T', ' ').replace(/Z$/, '') : when.toLocaleString();
+  const date = Number.isNaN(when.getTime()) ? match[1].replace('T', ' ').replace(/Z$/, '') : formatDateTime(when);
   return t('order_updated_on', lang, { date });
 };
 /** Edit used to insert a fake payment whose method was "mod_by_<user id>". That is not a payment. */

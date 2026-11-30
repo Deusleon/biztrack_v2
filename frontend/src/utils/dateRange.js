@@ -1,63 +1,54 @@
 /**
- * Convert a defaultReportDateRange period key to local ISO-like boundary strings.
- * Start dates are set to 00:00:00 and end dates to 23:59:00.
+ * Report periods use the Dar es Salaam calendar day, not the browser's zone
+ * and not the server's zone. Start is 00:00 and end is 23:59 on those days.
  * Period values: today, yesterday, last7days, thismonth, lastmonth, thisyear, custom
  */
-const toISODate = (d) => {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+import { addCalendarDays, businessToday, businessWeekday } from './businessTime';
+
+const pad = (n) => String(n).padStart(2, '0');
+
+const todayYmd = () => {
+  const t = businessToday();
+  return `${t.year}-${pad(t.month)}-${pad(t.day)}`;
 };
 
-const toBoundaryDateTime = (d, hours, minutes) => {
-  const date = toISODate(d);
-  const hh = String(hours).padStart(2, "0");
-  const mm = String(minutes).padStart(2, "0");
-  return `${date}T${hh}:${mm}:00`;
-};
+const startOf = (ymd) => `${ymd}T00:00:00`;
+const endOf = (ymd) => `${ymd}T23:59:00`;
 
 export const getDateRangeFromPeriod = (period) => {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const toStart = (date) => toBoundaryDateTime(date, 0, 0);
-  const toEnd = (date) => toBoundaryDateTime(date, 23, 59);
+  const today = todayYmd();
 
   switch (period) {
-    case "today":
-      return { startDate: toStart(today), endDate: toEnd(today) };
+    case 'today':
+      return { startDate: startOf(today), endDate: endOf(today) };
 
-    case "yesterday": {
-      const d = new Date(today);
-      d.setDate(d.getDate() - 1);
-      return { startDate: toStart(d), endDate: toEnd(d) };
+    case 'yesterday': {
+      const d = addCalendarDays(today, -1);
+      return { startDate: startOf(d), endDate: endOf(d) };
     }
 
-    case "last7days": {
-      const d = new Date(today);
-      d.setDate(d.getDate() - 6);
-      return { startDate: toStart(d), endDate: toEnd(today) };
+    case 'last7days':
+      return { startDate: startOf(addCalendarDays(today, -6)), endDate: endOf(today) };
+
+    case 'thismonth':
+      return { startDate: startOf(`${today.slice(0, 8)}01`), endDate: endOf(today) };
+
+    case 'lastmonth': {
+      const firstThis = `${today.slice(0, 8)}01`;
+      const lastPrev = addCalendarDays(firstThis, -1);
+      return { startDate: startOf(`${lastPrev.slice(0, 8)}01`), endDate: endOf(lastPrev) };
     }
 
-    case "thismonth": {
-      const s = new Date(today.getFullYear(), today.getMonth(), 1);
-      return { startDate: toStart(s), endDate: toEnd(today) };
-    }
+    case 'thisyear':
+      return { startDate: startOf(`${today.slice(0, 4)}-01-01`), endDate: endOf(`${today.slice(0, 4)}-12-31`) };
 
-    case "lastmonth": {
-      const s = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-      const e = new Date(today.getFullYear(), today.getMonth(), 0);
-      return { startDate: toStart(s), endDate: toEnd(e) };
-    }
-
-    case "thisyear": {
-      const s = new Date(today.getFullYear(), 0, 1);
-      const e = new Date(today.getFullYear(), 11, 31);
-      return { startDate: toStart(s), endDate: toEnd(e) };
+    case 'thisweek': {
+      const back = (businessWeekday() + 6) % 7;
+      return { startDate: startOf(addCalendarDays(today, -back)), endDate: endOf(today) };
     }
 
     default:
-      return { startDate: toStart(today), endDate: toEnd(today) };
+      return { startDate: startOf(today), endDate: endOf(today) };
   }
 };
 
@@ -70,4 +61,19 @@ export const reportDates = (period) => {
     startDate: String(range.startDate).slice(0, 10),
     endDate: String(range.endDate).slice(0, 10),
   };
+};
+
+const PRESET_KEYS = {
+  today: 'today',
+  yesterday: 'yesterday',
+  this_week: 'thisweek',
+  this_month: 'thismonth',
+  last_month: 'lastmonth',
+  this_year: 'thisyear',
+};
+
+/** [start, end] as YYYY-MM-DD for the report page presets. */
+export const presetRange = (key) => {
+  const range = reportDates(PRESET_KEYS[key] || 'today');
+  return [range.startDate, range.endDate];
 };

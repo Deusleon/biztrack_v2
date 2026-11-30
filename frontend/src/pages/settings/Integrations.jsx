@@ -9,9 +9,10 @@ import { backupService, integrationService } from '../../services/api';
 import { Button, Input, Select } from '../../components/ui';
 import FormModal from '../../components/ui/FormModal';
 import { t } from '../../utils/i18n';
+import { formatDateTime } from '../../utils/dateFormat';
 
 const size = (b) => (b == null ? '—' : b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
-const when = (v) => (v ? new Date(v).toLocaleString() : '—');
+const when = (v) => (v ? formatDateTime(v) : '—');
 
 /** API key, password and sender ID for each SMS provider. Sender ID requests to the network stay on Messaging → Account. */
 const GATEWAYS = [

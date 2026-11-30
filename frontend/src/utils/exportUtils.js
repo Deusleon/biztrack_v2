@@ -7,6 +7,7 @@ import { t } from "./i18n";
 import { readSession } from "./sessionStore";
 import { formatNumberWithCommas } from "./numberUtils";
 import { formatDateLocalized } from "@/utils/formatDateLocalized";
+import { formatBusinessDateTime } from "@/utils/businessTime";
 import { getStoreSettings } from "@/services/SettingsService";
 
 // The cache lives in its own tiny module so Configuration can clear it WITHOUT loading the PDF/Excel libraries.
@@ -303,7 +304,7 @@ export const exportToXLSX = (
     );
 
     const storeName = getStoreNameForExport();
-    let generatedOn = new Date().toLocaleString();
+    let generatedOn = formatBusinessDateTime(new Date());
     try {
       generatedOn = formatDateLocalized(new Date(), {}) || generatedOn;
     } catch {

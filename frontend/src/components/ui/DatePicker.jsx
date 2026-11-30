@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useStoreSettings } from "../../hooks/useStoreSettings";
 import { formatDateOnly } from "../../utils/formatDateLocalized";
+import { businessToday } from "../../utils/businessTime";
 
 const DAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const MONTHS = [
@@ -87,9 +88,12 @@ export default function DatePicker({
   const parsed = parseDate(value);
 
   // Calendar navigation state — defaults to current month or selected month
-  const today = new Date();
-  const [viewYear, setViewYear] = useState(parsed?.year ?? today.getFullYear());
-  const [viewMonth, setViewMonth] = useState(parsed?.month ?? today.getMonth());
+  const todayParts = businessToday();
+  const todayYear = todayParts.year;
+  const todayMonth = todayParts.month - 1;
+  const todayDay = todayParts.day;
+  const [viewYear, setViewYear] = useState(parsed?.year ?? todayYear);
+  const [viewMonth, setViewMonth] = useState(parsed?.month ?? todayMonth);
   const [open, setOpen] = useState(false);
   const [yearPickerOpen, setYearPickerOpen] = useState(false);
 
@@ -189,7 +193,7 @@ export default function DatePicker({
 
   const isoValue = parsed ? toValue(parsed.year, parsed.month, parsed.day) : "";
   const displayValue = isoValue ? formatDateOnly(isoValue, settings) : "";
-  const todayStr = toValue(today.getFullYear(), today.getMonth(), today.getDate());
+  const todayStr = toValue(todayYear, todayMonth, todayDay);
 
   return (
     <div className={`relative ${className}`} ref={wrapperRef}>
@@ -376,9 +380,9 @@ export default function DatePicker({
             <button
               type="button"
               onClick={() => {
-                const y = today.getFullYear();
-                const m = today.getMonth();
-                const d = today.getDate();
+                const y = todayYear;
+                const m = todayMonth;
+                const d = todayDay;
                 setViewYear(y);
                 setViewMonth(m);
                 if (!isDayDisabled(y, m, d)) {

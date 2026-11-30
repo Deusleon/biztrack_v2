@@ -1,4 +1,5 @@
 import { t } from '../utils/i18n';
+import { formatDateTime } from '../utils/dateFormat';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
@@ -67,7 +68,7 @@ function Value({ value, lang, tone }) {
   if (typeof value === 'boolean') return <span className={tone}>{t(value ? 'yes' : 'no', lang)}</span>;
   if (typeof value === 'object') return <code className={`text-xs break-all ${tone}`}>{JSON.stringify(value)}</code>;
   if (typeof value === 'string' && UUID_RE.test(value)) return <span className={`${tone} font-mono text-xs`} title={value}>{value.slice(0, 8)}…</span>;
-  if (typeof value === 'string' && ISO_DATETIME.test(value)) return <span className={tone}>{new Date(value).toLocaleString()}</span>;
+  if (typeof value === 'string' && ISO_DATETIME.test(value)) return <span className={tone}>{formatDateTime(value)}</span>;
   return <span className={`${tone} break-words`}>{String(value)}</span>;
 }
 
@@ -143,7 +144,7 @@ function ChangeSection({ change, lang }) {
 /** Before/after view for one activity-log row. */
 export default function ActivityLogView({ entry, lang, showTechnical, onToggleTechnical }) {
   const view = describeActivity(entry?.description, entry?.action);
-  const when = entry?.created_at ? new Date(entry.created_at).toLocaleString() : '—';
+  const when = entry?.created_at ? formatDateTime(entry.created_at) : '—';
   return (
     <div className="space-y-4 text-left">
       <dl className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-gray-50 border border-gray-200 rounded px-4 py-3">

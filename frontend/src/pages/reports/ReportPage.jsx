@@ -18,16 +18,16 @@ import { REPORT_GROUPS, FILTER_OPTIONS } from './catalog';
 import { REPORT_LAYOUTS } from './layouts';
 import { kindOf, columnsFor, formatValue, labelOf } from './format';
 import { t } from '../../utils/i18n';
+import { presetRange } from '../../utils/dateRange';
 
 const PAGE = 50;
-const iso = (d) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
 export const PRESETS = {
-  today: () => [iso(new Date()), iso(new Date())],
-  yesterday: () => { const d = new Date(); d.setDate(d.getDate() - 1); return [iso(d), iso(d)]; },
-  this_week: () => { const d = new Date(); const s = new Date(d); s.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return [iso(s), iso(d)]; },
-  this_month: () => { const d = new Date(); return [iso(new Date(d.getFullYear(), d.getMonth(), 1)), iso(d)]; },
-  last_month: () => { const d = new Date(); return [iso(new Date(d.getFullYear(), d.getMonth() - 1, 1)), iso(new Date(d.getFullYear(), d.getMonth(), 0))]; },
-  this_year: () => { const d = new Date(); return [iso(new Date(d.getFullYear(), 0, 1)), iso(d)]; },
+  today: () => presetRange('today'),
+  yesterday: () => presetRange('yesterday'),
+  this_week: () => presetRange('this_week'),
+  this_month: () => presetRange('this_month'),
+  last_month: () => presetRange('last_month'),
+  this_year: () => presetRange('this_year'),
 };
 
 export default function ReportPage({ group }) {

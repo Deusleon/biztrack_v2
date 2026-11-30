@@ -15,6 +15,7 @@ import { dashboardService } from '../services/api';
 import { Button, Loader } from '../components/ui';
 import { formatCurrency } from '../utils/numberUtils';
 import { formatDateOnly } from '../utils/formatDateLocalized';
+import { businessParts } from '../utils/businessTime';
 import { t } from '../utils/i18n';
 
 const num = (v) => Number(v) || 0;
@@ -69,7 +70,7 @@ export default function Dashboard() {
   useEffect(() => { load(); }, [load]);
   useLiveRefresh(['newSale', 'saleCreated', 'saleUpdated', 'expenseCreated'], load);
 
-  const hour = new Date().getHours();
+  const hour = businessParts().hour;
   const greeting = hour < 12 ? t('good_morning', lang) : hour < 17 ? t('good_afternoon', lang) : t('good_evening', lang);
   const quick = QUICK.filter((q) => can(q.permission));
 

@@ -6,6 +6,8 @@
  * via usePreferences()/formatDate() from PreferencesContext.
  */
 
+import { resolveParts } from './businessTime';
+
 export const DATE_FORMAT_STORAGE_KEY = 'biztrack_date_format';
 
 export const DATE_FORMATS = [
@@ -38,15 +40,15 @@ export const setStoredDateFormat = (format) => {
  * using the given format token string. Returns '' for invalid/empty input. */
 export const formatDate = (dateInput, format = getStoredDateFormat()) => {
   if (!dateInput) return '';
-  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
-  if (Number.isNaN(d.getTime())) return '';
+  const parts = resolveParts(dateInput);
+  if (!parts) return '';
 
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  const mon = MONTHS_SHORT[d.getMonth()];
-  const month = MONTHS_FULL[d.getMonth()];
-  const day = d.getDate();
+  const yyyy = parts.year;
+  const mm = String(parts.month).padStart(2, '0');
+  const dd = String(parts.day).padStart(2, '0');
+  const mon = MONTHS_SHORT[parts.month - 1];
+  const month = MONTHS_FULL[parts.month - 1];
+  const day = parts.day;
 
   switch (format) {
     case 'MM/DD/YYYY': return `${mm}/${dd}/${yyyy}`;
@@ -62,9 +64,9 @@ export const formatDate = (dateInput, format = getStoredDateFormat()) => {
 /** Same as formatDate but also appends the time (HH:MM, 24h). */
 export const formatDateTime = (dateInput, format) => {
   if (!dateInput) return '';
-  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
-  if (Number.isNaN(d.getTime())) return '';
-  const hh = String(d.getHours()).padStart(2, '0');
-  const min = String(d.getMinutes()).padStart(2, '0');
-  return `${formatDate(d, format)} ${hh}:${min}`;
+  const parts = resolveParts(dateInput);
+  if (!parts) return '';
+  const hh = String(parts.hour).padStart(2, '0');
+  const min = String(parts.minute).padStart(2, '0');
+  return `${formatDate(dateInput, format)} ${hh}:${min}`;
 };

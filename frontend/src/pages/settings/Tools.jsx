@@ -12,9 +12,10 @@ import { Button, Select, ConfirmModal, DatePicker } from '../../components/ui';
 import FormModal from '../../components/ui/FormModal';
 import ActivityLogView from '../../components/ActivityLogView';
 import { t } from '../../utils/i18n';
+import { formatDateTime } from '../../utils/dateFormat';
 
 const saveBlob = (data, name) => { const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: 'text/plain' })); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
-const when = (v) => (v ? new Date(v).toLocaleString() : '—');
+const when = (v) => (v ? formatDateTime(v) : '—');
 const ACTIONS = ['login_success', 'login_failed', 'password_changed', 'create_product', 'update_product', 'delete_product', 'create_user', 'update_user', 'remove_user_from_store', 'update_settings', 'update_expense', 'database_restore', 'cloud_backup_completed'];
 
 export default function Tools() {

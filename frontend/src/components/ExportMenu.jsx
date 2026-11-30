@@ -6,6 +6,7 @@ import { useToast } from '../contexts/ToastContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useStoreSettings } from '../hooks/useStoreSettings';
 import { t } from '../utils/i18n';
+import { formatDateTime } from '../utils/dateFormat';
 import { kindOf } from '../pages/reports/format';
 
 const LABELS = { pdf: 'PDF', xlsx: 'Excel', csv: 'CSV', print: 'print', copy: 'copy' };
@@ -48,7 +49,7 @@ export default function ExportMenu({ rows, columns, title, formats = ['pdf', 'xl
       body{font-family:Arial,Helvetica,sans-serif;font-size:12px;margin:16px}h2{margin:0 0 2px}p{margin:0 0 10px;color:#555}
       table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:5px 7px}th{background:#f1f5f9}
       *{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>
-      <h2>${esc(settings?.businessName || settings?.storeName || 'BizTrack')}</h2><p>${esc(t(title, lang))} — ${new Date().toLocaleString()}</p>
+      <h2>${esc(settings?.businessName || settings?.storeName || 'BizTrack')}</h2><p>${esc(t(title, lang))} — ${esc(formatDateTime(new Date()))}</p>
       <table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></body></html>`);
     w.document.close(); w.focus(); setTimeout(() => w.print(), 250);
   };
