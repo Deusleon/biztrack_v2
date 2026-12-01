@@ -21,7 +21,7 @@ const LOCKED_OK = ['/subscription', '/profile', '/user-manual', '/support/admin'
  */
 export default function ProtectedRoute() {
   const { isAuthenticated, user, can, permsReady, loading } = useAuth();
-  const { locked } = useSubscription();
+  const { locked, entitlements } = useSubscription();
   const { isDeveloper, loading: developerLoading } = useDeveloperAccess();
   const { pathname } = useLocation();
 
@@ -41,6 +41,10 @@ export default function ProtectedRoute() {
   const needsGuard = !!(item && (item.permission || item.anyPermissions || item.developerOnly));
   // An empty permission list used to skip this check, so a role with nothing assigned could still open every address.
   if (needsGuard && (!permsReady || (item.developerOnly && developerLoading))) return <Loader full />;
+  if (item?.feature && !isDeveloper && !entitlements?.developer && !entitlements?.open) {
+    if (!entitlements) return <Loader full />;
+    if (!entitlements.features?.includes(item.feature)) return <NoAccess />;
+  }
   if (needsGuard && !canOpen(item, can, { developer: isDeveloper })) return <NoAccess />;
   return <Outlet />;
 }

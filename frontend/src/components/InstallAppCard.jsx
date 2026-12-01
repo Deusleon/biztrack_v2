@@ -26,8 +26,7 @@ export default function InstallAppCard() {
       ) : (
         <>
           <p className="text-sm text-gray-500 mb-3">
-            Install BizTrack to open it from your desktop or home screen in its own window, like any other program. It still needs
-            an internet connection for business data, and it updates itself.
+            Install BizTrack to open it from your desktop or home screen in its own window. While the internet is on, it keeps a copy of the products and stock on this computer. When the internet is off, you can still sell from that copy. When the internet returns, those sales are sent before anything else continues.
           </p>
           {installable ? (
             <button onClick={install} className="bg-primary text-white text-sm px-5 py-2.5 rounded hover:opacity-90">Install BizTrack</button>

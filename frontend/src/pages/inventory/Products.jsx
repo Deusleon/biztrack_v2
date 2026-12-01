@@ -13,7 +13,7 @@ import { productService, categoryService } from '../../services/api';
 import useServerList from '../../hooks/useServerList';
 import useLiveRefresh from '../../hooks/useLiveRefresh';
 import { Input, DataTable, ConfirmModal, Button, RowActions, ACTION_ICONS } from '../../components/ui';
-import { formatCurrency, formatNumberWithCommas } from '../../utils/numberUtils';
+import { formatCurrency, formatNumberWithCommas, formatQuantity } from '../../utils/numberUtils';
 import { uploadImageToCloudinary } from '../../utils/cloudinary';
 import { printBarcode } from '../../utils/barcodeUtils';
 import { t } from '../../utils/i18n';
@@ -48,7 +48,7 @@ export default function Products() {
   useEffect(() => { setSelected([]); }, [list.pagination.currentPage, list.filters.search, currentStore?.id]);
 
   const money = (v) => formatCurrency(Number(v) || 0, settings);
-  const stockText = (p) => `${settings.showUnit ? `${t(p.unit, lang)} ` : ''}${formatNumberWithCommas(p.current_stock)}`;
+  const stockText = (p) => `${settings.showUnit ? `${t(p.unit, lang)} ` : ''}${formatQuantity(p.current_stock) || '0'}`;
 
   // ── add / edit ──────────────────────────────────────────────────────────────────────────────────
   const save = async (v) => {
@@ -120,7 +120,7 @@ export default function Products() {
 
   const toExportRows = (rows, offset = 0) => rows.map((p, i) => ({
     index: `${offset + i + 1}.`, name: p.name, category_name: p.category_name || t('not_specified', lang), barcode: p.barcode || '',
-    product_stock: `${t(p.unit, lang)} ${formatNumberWithCommas(p.current_stock)}`, selling_price: formatNumberWithCommas(p.selling_price),
+    product_stock: `${t(p.unit, lang)} ${formatQuantity(p.current_stock) || '0'}`, selling_price: formatNumberWithCommas(p.selling_price),
   }));
   const exportRows = useMemo(() => toExportRows(list.rows, (list.pagination.currentPage - 1) * list.pagination.limit), [list.rows, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const exportColumns = [

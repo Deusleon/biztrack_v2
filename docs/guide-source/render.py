@@ -141,6 +141,29 @@ def band(num,title,lang,w):
     b=Band([[n,tt]],colWidths=[62,w-62]); 
     b.setStyle(TableStyle([('BACKGROUND',(0,0),(0,0),TEAL),('BACKGROUND',(1,0),(1,0),NAVY),('VALIGN',(0,0),(-1,-1),'MIDDLE'),('TOPPADDING',(0,0),(-1,-1),12),('BOTTOMPADDING',(0,0),(-1,-1),12),('LEFTPADDING',(1,0),(1,0),16)]))
     b.is_band=True; b.chap=num; b.title=title; return b
+RANK={'standard':1,'pro':2,'premium':3}
+def filter_md(src, package):
+    need=RANK.get(package, 3)
+    lines=src.split('\n'); out=[]; i=0; skip_chapter=False; skip_section=False
+    while i<len(lines):
+        ln=lines[i]
+        if ln.startswith('@@CH '):
+            min_rank=1
+            if i+1<len(lines) and lines[i+1].startswith('@@MIN '): min_rank=RANK.get(lines[i+1][6:].strip(),1)
+            skip_chapter=min_rank>need; skip_section=False
+            if not skip_chapter: out.append(ln)
+            i+=1; continue
+        if skip_chapter: i+=1; continue
+        if ln.startswith('## '):
+            min_rank=1
+            if i+1<len(lines) and lines[i+1].startswith('@@MIN '): min_rank=RANK.get(lines[i+1][6:].strip(),1)
+            skip_section=min_rank>need
+            if not skip_section: out.append(ln)
+            i+=1; continue
+        if ln.startswith('@@MIN '): i+=1; continue
+        if skip_section: i+=1; continue
+        out.append(ln); i+=1
+    return '\n'.join(out)
 def md_to_flow(md,lang,w,warn):
     md=apply(md,lang,warn)
     out=[]; L=T[lang]; lines=md.split('\n'); i=0; first=True
@@ -190,8 +213,10 @@ class Doc(BaseDocTemplate):
     def afterFlowable(s,f):
         if getattr(f,'is_band',False): s.entries.append((0,f.chap,f.title,s.page-1))
         elif isinstance(f,Heading) and getattr(f,'toc',None): lv,num,txt=f.toc; s.entries.append((1,num,txt,s.page-1))
-def build(lang,out,entries=None):
-    L=T[lang]; warn=set()
+def build(lang,out,entries=None,package='premium'):
+    L=dict(T[lang]); warn=set()
+    if package=='standard': L['ed']=L['ed']+' · Standard'
+    elif package=='pro': L['ed']=L['ed']+' · Pro'
     fw=W-2*20*2.8346
     cover_state={}
     def draw_cover(cv,doc):
@@ -237,11 +262,14 @@ def build(lang,out,entries=None):
     S.append(PageBreak())
     # Contents
     S.append(Paragraph(L['contents'],HB)); S.append(Spacer(1,6))
-    src=open(os.path.join(os.path.dirname(__file__), f'v2_{lang}.md'),encoding='utf-8').read()
+    src=filter_md(open(os.path.join(os.path.dirname(__file__), f'v2_{lang}.md'),encoding='utf-8').read(), package)
+    late=''
+    if '\n@@LATE\n' in src:
+        src, late = src.split('\n@@LATE\n', 1)
     c16=ch16_md(lang)
     if not entries:
         entries=[]; cur=None
-        for chunk in (src,c16):
+        for chunk in (src,c16,late):
             ls=chunk.split('\n')
             for k,l in enumerate(ls):
                 if l.startswith('@@CH '): entries.append((0,l[5:].strip(),ls[k+1][8:].strip(),'00'))
@@ -250,6 +278,7 @@ def build(lang,out,entries=None):
     for lv,num,txt,pg in entries: S.append(TocLine(num,txt,pg,lv))
     S.append(PageBreak())
     body=md_to_flow(src,lang,fw,warn)+[PageBreak()]+md_to_flow(c16,lang,fw,warn)
+    if late.strip(): body+=md_to_flow(late,lang,fw,warn)
     S+=body
     S+=[PageBreak(),Paragraph(L['quick'],HB),Spacer(1,6)]
     q=[[Paragraph(f'<b>{L["qh"][0]}</b>',CELLH),Paragraph(f'<b>{L["qh"][1]}</b>',CELLH)]]
@@ -261,10 +290,17 @@ def build(lang,out,entries=None):
     S.append(t)
     return doc,S,warn
 if __name__=='__main__':
-    names={'en':'BizTrack_User_Guide.pdf','sw':'BizTrack_Muongozo_wa_Mtumiaji.pdf'}
-    for lang in ('en','sw'):
-        out=os.path.join(ROOT,'frontend','public','manuals',names[lang])
-        doc,S,warn=build(lang,out); doc.build(S)
+    jobs=[
+        ('en','premium','BizTrack_User_Guide.pdf'),
+        ('sw','premium','BizTrack_Muongozo_wa_Mtumiaji.pdf'),
+        ('en','standard','BizTrack_User_Guide_Standard.pdf'),
+        ('sw','standard','BizTrack_Muongozo_Standard.pdf'),
+        ('en','pro','BizTrack_User_Guide_Pro.pdf'),
+        ('sw','pro','BizTrack_Muongozo_Pro.pdf'),
+    ]
+    for lang,package,name in jobs:
+        out=os.path.join(ROOT,'frontend','public','manuals',name)
+        doc,S,warn=build(lang,out,package=package); doc.build(S)
         ents=doc.entries
-        doc,S,warn=build(lang,out,ents); doc.build(S)
-        print(lang,len(ents),'toc entries; unmatched labels:',sorted(warn))
+        doc,S,warn=build(lang,out,ents,package); doc.build(S)
+        print(lang,package,len(ents),'toc entries; unmatched labels:',sorted(warn))

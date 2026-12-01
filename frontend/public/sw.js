@@ -23,7 +23,7 @@ const SHELL = ['/', '/manifest.webmanifest', '/favicon.ico', '/icon-192.png'];
 
 const OFFLINE_HTML = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BizTrack is offline</title>
 <body style="font-family:sans-serif;text-align:center;padding:15vh 24px;color:#1f2937"><h1 style="color:#0A3C8C">You are offline</h1>
-<p>BizTrack needs an internet connection to load your business data. Check your connection, then reload.</p></body>`;
+<p>Open BizTrack once while you are online. After that, this computer can keep selling and the sales are sent when the internet returns.</p></body>`;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))));

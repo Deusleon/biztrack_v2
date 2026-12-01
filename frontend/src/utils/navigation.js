@@ -40,24 +40,28 @@ export const NAV_SECTIONS = [
     { label: 'price_list', to: '/inventory/pricelist', icon: 'tag', permission: 'view_price_list' },
     { label: 'stock_adjustment', to: '/inventory/adjustment', icon: 'sliders', permission: 'view_stock_adjustment' },
     { label: 'stock_count', to: '/inventory/stock-count', icon: 'check', permission: 'view_stock_count' },
-    { label: 'stock_transfer', to: '/inventory/stock-transfer', icon: 'swap', permission: 'view_stock_transfer' },
+    { label: 'stock_transfer', to: '/inventory/stock-transfer', icon: 'swap', permission: 'view_stock_transfer', feature: 'stock_transfer' },
     { label: 'import_export', to: '/inventory/import-export', icon: 'upload', permission: 'view_imports_exports' },
   ] },
   { key: 'categories', title: 'categories', icon: 'tag', items: [
     { label: 'product_categories', to: '/categories/products', icon: 'tag', permission: 'view_product_categories' },
-    { label: 'price_categories', to: '/categories/prices', icon: 'cash', permission: 'view_price_categories' },
+    { label: 'price_categories', to: '/categories/prices', icon: 'cash', permission: 'view_price_categories', feature: 'price_categories' },
   ] },
   { key: 'expenses', title: 'expenses', icon: 'wallet', items: [
     { label: 'expenses', to: '/expenses', icon: 'wallet', permission: 'view_expenses' },
   ] },
+  { key: 'payroll', title: 'payroll', icon: 'wallet', items: [
+    { label: 'employees', to: '/payroll/employees', icon: 'users', permission: 'view_payroll', feature: 'payroll' },
+    { label: 'pay_runs', to: '/payroll/runs', icon: 'cash', permission: 'view_payroll', feature: 'payroll' },
+  ] },
   { key: 'reports', title: 'reports', icon: 'chart', items: [
     { label: 'sales_reports', to: '/reports/sales', icon: 'chart', anyPermissions: reportPerms('sales') },
     { label: 'day_report', to: '/reports/day-report', icon: 'chart', permission: 'view_sales_reports' },
-    { label: 'purchases_reports', to: '/reports/purchases', icon: 'chart', anyPermissions: reportPerms('purchases') },
+    { label: 'purchases_reports', to: '/reports/purchases', icon: 'chart', anyPermissions: reportPerms('purchases'), feature: 'reports_full' },
     { label: 'expenses_reports', to: '/reports/expenses', icon: 'chart', permission: 'view_expense_reports' },
-    { label: 'profit_reports', to: '/reports/profit', icon: 'chart', anyPermissions: reportPerms('profit') },
-    { label: 'net_profit_reports', to: '/reports/net-profit', icon: 'chart', permission: 'view_profit_reports' },
-    { label: 'inventory_reports', to: '/reports/inventory', icon: 'chart', anyPermissions: reportPerms('inventory') },
+    { label: 'profit_reports', to: '/reports/profit', icon: 'chart', anyPermissions: reportPerms('profit'), feature: 'reports_full' },
+    { label: 'net_profit_reports', to: '/reports/net-profit', icon: 'chart', permission: 'view_profit_reports', feature: 'reports_full' },
+    { label: 'inventory_reports', to: '/reports/inventory', icon: 'chart', anyPermissions: reportPerms('inventory'), feature: 'reports_full' },
   ] },
   { key: 'people', title: 'users', icon: 'users', items: [
     { label: 'users', to: '/users/all', icon: 'users', permission: 'view_users' },
@@ -89,7 +93,7 @@ export const NAV_SECTIONS = [
     { label: 'extend_subscription', to: '/subscription/manual', icon: 'card', developerOnly: true },
   ] },
   { key: 'ai', title: 'biztrack_ai', icon: 'sparkle', items: [
-    { label: 'biztrack_ai', to: '/biztrack-ai', icon: 'sparkle', permission: 'ai_access' },
+    { label: 'biztrack_ai', to: '/biztrack-ai', icon: 'sparkle', permission: 'ai_access', feature: 'ai' },
   ] },
   { key: 'guide', title: 'user_manual', icon: 'book', items: [
     { label: 'user_manual', to: '/user-manual', icon: 'book' },
@@ -114,6 +118,7 @@ export const guardForPath = (pathname) => EXTRA_GUARDS.find((guard) => pathMatch
 
 export const canOpen = (item, can, extras = {}) => {
   if (item.developerOnly && !extras.developer) return false;
+  if (Array.isArray(extras.features) && item.feature && !extras.developer && !extras.open && !extras.features.includes(item.feature)) return false;
   if (item.anyPermissions) return item.anyPermissions.some(can);
   if (item.permission) return can(item.permission);
   return true;

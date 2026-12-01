@@ -145,6 +145,7 @@ Kategoria hupanga bidhaa zako (kwa mfano Vinywaji, Vifaa vya Ujenzi, Nguo) ili k
 4. Bofya [[Create]].
 
 ## 2.4  Kategoria za Bei
+@@MIN pro
 
 PATH: [[Categories]] › [[Price Categories]]
 
@@ -229,6 +230,7 @@ Tumia hii unapohesabu hisa kwenye rafu, kuhakikisha kinachoonekana kwenye mfumo 
 > NOTE: Hesabu mara kwa mara (kwa mfano kila mwezi) kubaini upotevu mapema. Fungua hesabu kwa [[View]] kuona hasa kilichobadilishwa.
 
 ## 3.5  Kuhamisha Hisa Kati ya Maduka
+@@MIN pro
 
 PATH: [[Inventory]] › [[Stock Transfer]]
 
@@ -495,6 +497,7 @@ PATH: [[Reports]] › [[Sales Reports]]
 - [[Debits (Outstanding) Report]] — mauzo ya mkopo yenye salio ambalo bado halijalipwa.
 
 ## 7.3  Ripoti za Manunuzi
+@@MIN pro
 
 PATH: [[Reports]] › [[Purchases Reports]]
 
@@ -512,6 +515,7 @@ PATH: [[Reports]] › [[Purchases Reports]]
 - [[Purchase returns]] — bidhaa zilizorudishwa kwa wasambazaji.
 
 ## 7.4  Ripoti za Faida na Ripoti ya Faida Halisi
+@@MIN pro
 
 PATH: [[Reports]] › [[Profit Reports]]
 
@@ -529,6 +533,7 @@ PATH: [[Reports]] › [[Net Profit Report]]
 Ripoti ya Faida Halisi inaonyesha biashara yako ilichopata kweli baada ya gharama zote: Mapato Jumla, Faida Ghafi (kabla ya matumizi), Matumizi Jumla na Faida Halisi, pamoja na matumizi yaliyogawanywa kwa kategoria. Kwa ufupi: Faida Halisi = Mapato Jumla − Matumizi Jumla.
 
 ## 7.5  Ripoti za Ghala
+@@MIN pro
 
 PATH: [[Reports]] › [[Inventory Reports]]
 
@@ -686,6 +691,7 @@ Kila mtumiaji anaweza kuhariri wasifu wake bila ruhusa yoyote maalum.
 > NOTE: Preferred Language pia inaamua lugha ya Muongozo wa Mtumiaji itakayotolewa kwanza (Sura ya 14). Ikiwa nenosiri lako limeisha muda, BizTrack inakuomba ulibadilishe kabla ya kuendelea.
 
 @@CH 10
+@@MIN pro
 @@TITLE Maduka Mengi (Multi-Store)
 
 Ikiwa biashara yako ina maduka zaidi ya moja (matawi), BizTrack inakuwezesha kuyasimamia chini ya akaunti moja — kila duka lina hisa, mauzo na wafanyakazi wake.
@@ -884,6 +890,7 @@ Mmiliki wa akaunti pekee ndiye anayeweza kulipia usajili.
 Chini utapata [[Payment History]]: tarehe, mpango, mzunguko wa malipo, miezi iliyolipwa, punguzo, kiasi, hali na [[Receipt]] unayoweza kuipakua kama PDF.
 
 @@CH 13
+@@MIN premium
 @@TITLE BizTrack AI
 
 PATH: [[BizTrack AI]]
@@ -972,3 +979,38 @@ Ukikutana na tatizo au unahitaji msaada, tuma tiketi.
 | SMS inasema haijawekwa bado | Huduma ya SMS ya biashara yako lazima iwekwe (Mipangilio → Uunganishaji, au na timu ya BizTrack) — tazama Sura ya 14. |
 | Ninahitaji salio zaidi la SMS | Fungua Ujumbe → Akaunti na Kuongeza Salio. Lipa moja kwa moja ukiona kadi za malipo, au tuma ombi la kuongezewa salio (sehemu ya 8.6). |
 | Nimekutana na hitilafu nisiyoielewa | Tuma tiketi ukieleza hasa kilichotokea (Sura ya 14). |
+
+@@LATE
+
+@@CH 17
+@@MIN premium
+@@TITLE Mishahara
+
+Mishahara ni sehemu ya kifurushi cha Premium. Inaweka watu duka linawalipa na kuandaa malipo ya mwezi mmoja. Kila stakabadhi inaonyesha mshahara wa msingi, NSSF, PAYE na mshahara halisi.
+
+## 17.1  Wafanyakazi
+
+PATH: [[Payroll]] → [[Employees]]
+PERM: view_payroll
+
+1. Fungua [[Payroll]] → [[Employees]].
+2. Bofya [[Add employee]].
+3. Weka jina, simu, cheo na mshahara wa msingi, na kama mtu huyo ni mwanachama wa NSSF.
+4. Hifadhi.
+
+Mfanyakazi aliyetoka anawekwa kuwa hana kazi. Malipo mapya yanajumuisha walio kazini pekee. Aliyepo tayari kwenye malipo anawekwa kuwa hana kazi badala ya kufutwa, ili stakabadhi ya zamani ibaki.
+
+## 17.2  Malipo ya mwezi
+
+PATH: [[Payroll]] → [[Pay runs]]
+PERM: manage_payroll
+
+1. Fungua [[Payroll]] → [[Pay runs]].
+2. Bofya [[New pay run]] na uchague mwezi.
+3. Orodha inaonyesha kila mfanyakazi aliye kazini na mshahara wa msingi, NSSF, PAYE na mshahara halisi. Bofya jina kufungua stakabadhi yake.
+4. Ukibadilisha mshahara baada ya kuandaa malipo, bofya [[Rebuild from employees]] ikiwa bado ni rasimu.
+5. Mishahara ikilipwa, bofya [[Mark as paid]]. Malipo yaliyolipwa yanabaki kama kumbukumbu.
+
+NSSF ni asilimia 10 ya mshahara wa msingi, inayokatwa kwa mfanyakazi, na kiasi kile kile ni NSSF ya mwajiri. PAYE inahesabiwa baada ya NSSF ya mfanyakazi: hakuna kwenye 270,000 za kwanza; 8% hadi 520,000; 20% hadi 760,000; 25% hadi 1,000,000; na 30% zaidi ya hapo.
+
+> NOTE: Hizi ndizo viwango BizTrack inavyotumia kwenye stakabadhi. Thibitisha na mhasibu wako sheria za kodi zinapobadilika.

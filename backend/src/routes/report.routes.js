@@ -3,7 +3,16 @@ const express = _n70.default ?? _n70;
 import * as reportController from '../controllers/report.controller.js';
 import verifyToken from '../middlewares/authMiddleware.js';
 import { checkPermission } from '../middlewares/checkPermission.js';
+import { featureGate } from '../middlewares/featureGate.js';
 const router = express.Router();
+const fullReports = featureGate('reports_full');
+router.use((req, res, next) => {
+  const path = req.path || '';
+  if (path.startsWith('/purchases') || path.startsWith('/inventory') || path.startsWith('/profit') || path === '/net-profit') {
+    return fullReports(req, res, next);
+  }
+  return next();
+});
 
 router.get(
   '/sales',

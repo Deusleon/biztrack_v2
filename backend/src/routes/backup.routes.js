@@ -3,7 +3,9 @@ const express = _n62.default ?? _n62;
 import * as backupController from '../controllers/backup.controller.js';
 import authMiddleware from '../middlewares/authMiddleware.js';
 import { developerOnly } from '../middlewares/developerOnly.js';
+import { featureGate } from '../middlewares/featureGate.js';
 const router = express.Router();
+router.use(featureGate('cloud_backup'));
 
 // Backup history
 router.get("/", authMiddleware, backupController.getBackups);

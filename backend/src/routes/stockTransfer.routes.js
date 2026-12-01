@@ -6,7 +6,9 @@ import { checkStorePermission } from '../middlewares/permissions.js';
 import { checkPermission } from '../middlewares/checkPermission.js';
 import validate from '../middlewares/validate.js';
 import { validateCreateTransfer, validateReceiveTransfer, validateGetTransferHistory } from '../validators/stockTransfer.validator.js';
+import { featureGate } from '../middlewares/featureGate.js';
 const router = express.Router();
+router.use(featureGate('stock_transfer'));
 
 // 1. Create Stock Transfer
 router.post(

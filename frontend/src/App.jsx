@@ -48,6 +48,8 @@ const StockCount = lazy(() => import('./pages/inventory/StockCount'));
 const StockTransfer = lazy(() => import('./pages/inventory/StockTransfer'));
 const ImportExport = lazy(() => import('./pages/inventory/ImportExport'));
 const Expenses = lazy(() => import('./pages/expenses/Expenses'));
+const Employees = lazy(() => import('./pages/payroll/Employees'));
+const PayRuns = lazy(() => import('./pages/payroll/PayRuns'));
 const ReportPage = lazy(() => import('./pages/reports/ReportPage'));
 const DayReport = lazy(() => import('./pages/reports/DayReport'));
 const NetProfit = lazy(() => import('./pages/reports/NetProfit'));
@@ -76,6 +78,7 @@ const Integrations = lazy(() => import('./pages/settings/Integrations'));
 const ImportExportPage = lazy(() => import('./pages/inventory/ImportExport'));
 import NotFound from './pages/NotFound';
 import { NAV_SECTIONS } from './utils/navigation';
+import OfflineSync from './offline/OfflineSync';
 
 /**
  * Pages already moved to the new BizTrack. Everything else in the menu opens ComingSoon until its turn
@@ -109,6 +112,8 @@ const READY = {
   '/inventory/stock-transfer': <StockTransfer />,
   '/inventory/import-export': <ImportExport />,
   '/expenses': <Expenses />,
+  '/payroll/employees': <Employees />,
+  '/payroll/runs': <PayRuns />,
   '/reports/sales': <ReportPage group="sales" />,
   '/reports/purchases': <ReportPage group="purchases" />,
   '/reports/inventory': <ReportPage group="inventory" />,
@@ -160,6 +165,7 @@ function App() {
           <SubscriptionProvider>
             <ThemeProvider>
               <StoreSettingsProvider>
+              <OfflineSync>
               <PreferencesProvider>
               <NotificationProvider>
               <IdleLockProvider>
@@ -189,6 +195,7 @@ function App() {
               </IdleLockProvider>
               </NotificationProvider>
               </PreferencesProvider>
+              </OfflineSync>
               </StoreSettingsProvider>
             </ThemeProvider>
           </SubscriptionProvider>

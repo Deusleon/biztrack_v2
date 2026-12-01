@@ -23,6 +23,6 @@
   "prefer_related_applications": false,
   "shortcuts": [
     { "name": "Dashboard", "url": "/dashboard", "icons": [{ "src": "/icon-192.png?v=12", "sizes": "192x192" }] },
-    { "name": "New Sale", "url": "/sales/new", "icons": [{ "src": "/icon-192.png?v=12", "sizes": "192x192" }] }
+    { "name": "New Sale", "url": "/sales/invoice", "icons": [{ "src": "/icon-192.png?v=12", "sizes": "192x192" }] }
   ]
 }

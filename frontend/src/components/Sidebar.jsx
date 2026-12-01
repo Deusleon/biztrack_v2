@@ -20,7 +20,7 @@ const NavIcon = ({ name, className = 'w-6 h-6' }) => (
 const Sidebar = ({ isOpen, toggleSidebar, closeSidebar, isCollapsed, onHelp }) => {
   const location = useLocation();
   const { user, can } = useAuth();
-  const { locked } = useSubscription();
+  const { locked, entitlements } = useSubscription();
   const { currentStore } = useStore();
   const { lang } = useLanguage();            // re-render the labels when the language changes
   const { isDeveloper } = useDeveloperAccess();
@@ -58,7 +58,11 @@ const Sidebar = ({ isOpen, toggleSidebar, closeSidebar, isCollapsed, onHelp }) =
   const allowed = (item) => {
     if (item.supportOnly && !supportDesk) return false;
     if (locked) return item.action === 'help' || ['/subscription', '/user-manual'].includes(item.to) || (item.to === '/subscription/manual' && isDeveloper);
-    return canOpen(item, can, { developer: isDeveloper });
+    return canOpen(item, can, {
+      developer: isDeveloper || entitlements?.developer,
+      features: entitlements ? (entitlements.features || []) : [],
+      open: !!entitlements?.open,
+    });
   };
   const visible = NAV_SECTIONS
     .map((s) => ({ ...s, items: s.items.filter(allowed) }))

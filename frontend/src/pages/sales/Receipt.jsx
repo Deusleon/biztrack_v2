@@ -42,13 +42,20 @@ export default function Receipt() {
   }, [saleData, settings, size, user?.name]);
   useEffect(() => () => { if (url) URL.revokeObjectURL?.(url); }, [url]);
 
-  /** Straight to the printer through QZ Tray — the only print action on this page. */
+  /** QZ Tray when it can sign the job. Otherwise the receipt PDF already on this page is printed. */
   const printQz = async () => {
     if (qzBusy || !saleData || !settings) return;
     setQzBusy(true);
-    try { await printReceiptViaQz({ saleData, settings, cashierName: user?.name, size }); showSuccess('receipt_printed_successfully'); }
-    catch (err) { showError(err.message || t('print_failed', lang)); }
-    finally { setQzBusy(false); }
+    try {
+      await printReceiptViaQz({ saleData, settings, cashierName: user?.name, size });
+      showSuccess('receipt_printed_successfully');
+    } catch (err) {
+      const frame = document.getElementById('receipt-frame');
+      if (frame?.contentWindow) {
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+      } else showError(err.message || t('print_failed', lang));
+    } finally { setQzBusy(false); }
   };
 
   return (

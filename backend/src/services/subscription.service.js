@@ -1,6 +1,8 @@
 import crypto from 'crypto';
 import pool from '../config/db.js';
 import { initiateCheckout, verifyTransaction } from '../utils/clickpesaClient.js';
+import { quotePackageChange, packageRank, featureSet, allAssignedFeatures, limitsFor, PACKAGE_CATALOG } from '../config/packages.js';
+import { isDeveloper } from '../middlewares/developerOnly.js';
 import { t } from '../utils/translate.js';
 import { emitToStore, emitToUser } from '../utils/socket.js';
 import * as smsService from '../utils/smsService.js';
@@ -13,6 +15,12 @@ function normalizeBillingCycle(value) {
   if (value === 'lifetime') return 'lifetime';
   if (value === 'maintenance') return 'maintenance';
   return 'monthly';
+}
+
+function fail(code, message) {
+  const err = new Error(message || code);
+  err.code = code;
+  throw err;
 }
 
 function generateRef() {
@@ -126,7 +134,25 @@ async function getPlans() {
      WHERE is_active = true
      ORDER BY monthly_amount ASC`
   );
-  return rows;
+  return rows.map((row) => ({ ...row, rank: packageRank(row.code) }));
+}
+
+/** Features and limits for the store's package. An unknown plan stays open so a new feature is not locked by accident. */
+async function getEntitlements(storeId, user) {
+  const access = storeId ? await ensureSubscriptionAccess(storeId) : { subscription: null };
+  const sub = access.subscription || null;
+  const code = sub?.plan_code || null;
+  const known = !!(code && PACKAGE_CATALOG[code]);
+  return {
+    planCode: code,
+    planName: sub?.plan_name || null,
+    cycle: sub?.current_cycle || null,
+    status: sub?.status || null,
+    features: known ? [...featureSet(code)] : allAssignedFeatures(),
+    limits: known ? limitsFor(code) : { users: 999, stores: 999 },
+    developer: isDeveloper(user),
+    open: !known,
+  };
 }
 
 async function getStoreSubscription(accountId) {
@@ -263,14 +289,8 @@ async function createCheckout({
   const cycle = normalizeBillingCycle(billingCycle);
   const normalizedPhoneNumber = normalizePhoneNumber(phoneNumber);
 
-  if (!normalizedPhoneNumber) {
-    const err = new Error('Phone number is required');
-    err.code = 'PHONE_REQUIRED';
-    throw err;
-  }
-
   const planResult = await pool.query(
-    `SELECT id, code, name, monthly_amount, annual_amount, currency, is_active
+    `SELECT id, code, name, monthly_amount, annual_amount, currency, is_active, metadata
      FROM subscription_plans
      WHERE code = $1 AND is_active = true
      LIMIT 1`,
@@ -278,24 +298,13 @@ async function createCheckout({
   );
 
   if (planResult.rows.length === 0) {
-    const err = new Error('Subscription plan not found');
-    err.code = 'PLAN_NOT_FOUND';
-    throw err;
+    fail('PLAN_NOT_FOUND', 'Subscription plan not found');
   }
 
   const plan = planResult.rows[0];
-  const quoted = cycle === 'annual'
-    ? quoteAnnual(plan.monthly_amount)
-    : (cycle === 'lifetime' || cycle === 'maintenance')
-      ? quoteFixed(plan, cycle)
-      : quotePrepaidMonths(plan.monthly_amount, cycle === 'quarterly' ? 3 : months);
-  if ((cycle === 'lifetime' || cycle === 'maintenance') && quoted.amount <= 0) {
-    const err = new Error('This package has no price for that option');
-    err.code = 'PLAN_NOT_FOUND';
-    throw err;
-  }
-  const prepaidMonths = quoted.months;
-  const amount = quoted.amount;
+  let quoted;
+  let amount;
+  let prepaidMonths;
   const requestId = crypto.randomUUID();
 
   const client = await pool.connect();
@@ -315,30 +324,34 @@ async function createCheckout({
 
     // Lock the current subscription row to avoid concurrent checkout races.
     const currentSubscription = await client.query(
-      'SELECT id, plan_id, status, current_cycle FROM store_subscriptions WHERE account_id = $1 FOR UPDATE',
+      'SELECT id, plan_id, status, current_cycle, ends_at FROM store_subscriptions WHERE account_id = $1 FOR UPDATE',
       [storeId]
     );
     const held = currentSubscription.rows[0] || null;
-    if (cycle === 'lifetime' && held?.current_cycle === 'lifetime' && ['active', 'grace'].includes(held.status)) {
-      const err = new Error('Lifetime licence is already active');
-      err.code = 'LIFETIME_ALREADY_ACTIVE';
-      throw err;
+    const currentPlan = held?.plan_id
+      ? (await client.query('SELECT id, code, metadata FROM subscription_plans WHERE id = $1', [held.plan_id])).rows[0]
+      : null;
+    const change = quotePackageChange({ cycle, plan, held, currentPlan });
+    if (change.error) fail(change.error, change.error);
+    quoted = change.amount != null
+      ? { months: change.months, gross: change.gross, rate: change.rate, discount: change.discount, amount: change.amount, upgrade: true }
+      : (cycle === 'annual'
+        ? quoteAnnual(plan.monthly_amount)
+        : (cycle === 'lifetime' || cycle === 'maintenance')
+          ? quoteFixed(plan, cycle)
+          : quotePrepaidMonths(plan.monthly_amount, cycle === 'quarterly' ? 3 : months));
+    if (change.upgrade) quoted.upgrade = true;
+    if ((cycle === 'lifetime' || cycle === 'maintenance') && quoted.amount <= 0 && !quoted.upgrade) {
+      fail('PLAN_NOT_FOUND', 'This package has no price for that option');
     }
-    if (cycle === 'maintenance') {
-      if (held?.current_cycle !== 'lifetime') {
-        const err = new Error('Maintenance is only for a lifetime licence');
-        err.code = 'MAINTENANCE_NEEDS_LIFETIME';
-        throw err;
-      }
-      if (held.plan_id && held.plan_id !== plan.id) {
-        const err = new Error('Maintenance must be paid on the current lifetime plan');
-        err.code = 'MAINTENANCE_SAME_PLAN';
-        throw err;
-      }
+    amount = quoted.amount;
+    prepaidMonths = quoted.months;
+    if (amount > 0 && !normalizedPhoneNumber) {
+      fail('PHONE_REQUIRED', 'Phone number is required');
     }
 
     let subscriptionId;
-    const deferPlan = cycle === 'lifetime' || cycle === 'maintenance';
+    const deferPlan = cycle === 'lifetime' || cycle === 'maintenance' || quoted.upgrade === true;
     if (!held) {
       const createdSub = await client.query(
         `INSERT INTO store_subscriptions (account_id, plan_id, status, current_cycle, created_by, updated_by)
@@ -377,11 +390,39 @@ async function createCheckout({
         normalizedPhoneNumber,
         requestId,
         userId,
-        JSON.stringify({ planCode: plan.code, billingCycle: cycle, months: prepaidMonths, gross: quoted.gross, discount: quoted.discount, discountRate: quoted.rate }),
+        JSON.stringify({
+          planCode: plan.code,
+          billingCycle: cycle,
+          months: prepaidMonths,
+          gross: quoted.gross,
+          discount: quoted.discount,
+          discountRate: quoted.rate,
+          upgrade: quoted.upgrade === true,
+          fromPlan: currentPlan?.code || null,
+        }),
       ]
     );
 
     const transactionId = createdTransaction.rows[0].id;
+    if (amount <= 0 && quoted.upgrade) {
+      await applySuccessfulPayment({
+        client,
+        transaction: createdTransaction.rows[0],
+        providerReference: 'upgrade',
+        paymentMethod: 'upgrade',
+        rawResponse: { upgrade: true },
+      });
+      await client.query('COMMIT');
+      return {
+        upgraded: true,
+        transactionId,
+        requestId,
+        amount: 0,
+        currency: plan.currency || 'TZS',
+        billingCycle: cycle,
+        plan,
+      };
+    }
     const orderReference = createdTransaction.rows[0].phone_number;
 
     await logPaymentEvent(client, {
@@ -488,10 +529,12 @@ async function applySuccessfulPayment({
   }
 
   let paidMonths = 1;
+  let isUpgrade = false;
   try {
     const raw = typeof transaction.raw_request === 'string' ? JSON.parse(transaction.raw_request) : transaction.raw_request;
     const n = Math.round(Number(raw?.months));
     if (n >= 1 && n <= 24) paidMonths = n;
+    isUpgrade = raw?.upgrade === true;
   } catch { /* older payments have no month count */ }
   const isLifetime = transaction.billing_cycle === 'lifetime';
   const isMaintenance = transaction.billing_cycle === 'maintenance';
@@ -528,6 +571,12 @@ async function applySuccessfulPayment({
 
   const graceEndsAt = new Date(endsAt);
   graceEndsAt.setDate(graceEndsAt.getDate() + Math.max(GRACE_DAYS, 0));
+
+  // A lifetime upgrade keeps the maintenance anniversary. The new package's fee applies at the next maintenance payment.
+  if (isUpgrade && isLifetime && existingSub?.ends_at && new Date(existingSub.ends_at) > new Date()) {
+    endsAt.setTime(new Date(existingSub.ends_at).getTime());
+    if (existingSub.grace_ends_at) graceEndsAt.setTime(new Date(existingSub.grace_ends_at).getTime());
+  }
 
   let subscriptionId = existingSub?.id;
   if (!subscriptionId) {
@@ -1021,45 +1070,37 @@ async function recordManualSubscription({
   }
 
   const planResult = await pool.query(
-    `SELECT id, code, name, monthly_amount, annual_amount, currency, is_active
+    `SELECT id, code, name, monthly_amount, annual_amount, currency, is_active, metadata
      FROM subscription_plans
      WHERE code = $1 AND is_active = true
      LIMIT 1`,
     [planCode]
   );
   if (planResult.rows.length === 0) {
-    const err = new Error('Subscription plan not found');
-    err.code = 'PLAN_NOT_FOUND';
-    throw err;
+    fail('PLAN_NOT_FOUND', 'Subscription plan not found');
   }
   const plan = planResult.rows[0];
   const held = await pool.query(
-    'SELECT plan_id, status, current_cycle FROM store_subscriptions WHERE account_id = $1 LIMIT 1',
+    'SELECT plan_id, status, current_cycle, ends_at FROM store_subscriptions WHERE account_id = $1 LIMIT 1',
     [storeId]
   );
   const current = held.rows[0] || null;
-  if (cycle === 'lifetime' && current?.current_cycle === 'lifetime' && ['active', 'grace'].includes(current.status)) {
-    const err = new Error('Lifetime licence is already active');
-    err.code = 'LIFETIME_ALREADY_ACTIVE';
-    throw err;
+  const currentPlan = current?.plan_id
+    ? (await pool.query('SELECT id, code, metadata FROM subscription_plans WHERE id = $1', [current.plan_id])).rows[0]
+    : null;
+  const change = quotePackageChange({ cycle, plan, held: current, currentPlan });
+  if (change.error) fail(change.error, change.error);
+  const quoted = change.amount != null
+    ? { months: change.months, gross: change.gross, rate: change.rate, discount: change.discount, amount: change.amount, upgrade: true }
+    : (cycle === 'annual'
+      ? quoteAnnual(plan.monthly_amount)
+      : (cycle === 'lifetime' || cycle === 'maintenance')
+        ? quoteFixed(plan, cycle)
+        : quotePrepaidMonths(plan.monthly_amount, months));
+  if (change.upgrade) quoted.upgrade = true;
+  if ((cycle === 'lifetime' || cycle === 'maintenance') && quoted.amount <= 0 && !quoted.upgrade) {
+    fail('PLAN_NOT_FOUND', 'This package has no price for that option');
   }
-  if (cycle === 'maintenance') {
-    if (current?.current_cycle !== 'lifetime') {
-      const err = new Error('Maintenance is only for a lifetime licence');
-      err.code = 'MAINTENANCE_NEEDS_LIFETIME';
-      throw err;
-    }
-    if (current.plan_id && current.plan_id !== plan.id) {
-      const err = new Error('Maintenance must be paid on the current lifetime plan');
-      err.code = 'MAINTENANCE_SAME_PLAN';
-      throw err;
-    }
-  }
-  const quoted = cycle === 'annual'
-    ? quoteAnnual(plan.monthly_amount)
-    : (cycle === 'lifetime' || cycle === 'maintenance')
-      ? quoteFixed(plan, cycle)
-      : quotePrepaidMonths(plan.monthly_amount, months);
   const requestId = crypto.randomUUID();
 
   const client = await pool.connect();
@@ -1108,6 +1149,8 @@ async function recordManualSubscription({
           discountRate: quoted.rate,
           source: 'manual',
           note: remark || null,
+          upgrade: quoted.upgrade === true,
+          fromPlan: currentPlan?.code || null,
         }),
       ]
     );
@@ -1172,8 +1215,11 @@ async function recordManualSubscription({
   }
 }
 
+export { ensureSubscriptionAccess };
+
 export default {
   getPlans,
+  getEntitlements,
   getStoreSubscription,
   getStoreTransactionHistory,
   createCheckout: clearGuardCacheAfter(createCheckout),

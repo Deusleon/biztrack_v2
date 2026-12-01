@@ -3,6 +3,7 @@ import { respondWithError } from '../utils/response.js';
 import _m10 from '../services/subscription.service.js';
 const { 
   getPlans,
+  getEntitlements,
   getStoreSubscription,
   getStoreTransactionHistory,
   createCheckout,
@@ -128,6 +129,14 @@ const _exp_createCheckout = async (req, res) => {
       return res.status(400).json({ message: t('maintenance_same_plan', lang) });
     }
 
+    if (error.code === 'DOWNGRADE_AFTER_EXPIRY') {
+      return res.status(400).json({ message: t('downgrade_after_expiry', lang) });
+    }
+
+    if (error.code === 'LIFETIME_UPGRADE_ONLY') {
+      return res.status(400).json({ message: t('lifetime_upgrade_only', lang) });
+    }
+
     if (error.code === 'STORE_NOT_FOUND') {
       return res.status(404).json({ message: t('store_not_found', lang) });
     }
@@ -219,10 +228,23 @@ export const recordManualPayment = async (req, res) => {
     if (error.code === 'LIFETIME_ALREADY_ACTIVE') return res.status(400).json({ message: t('lifetime_already_active', lang) });
     if (error.code === 'MAINTENANCE_NEEDS_LIFETIME') return res.status(400).json({ message: t('maintenance_needs_lifetime', lang) });
     if (error.code === 'MAINTENANCE_SAME_PLAN') return res.status(400).json({ message: t('maintenance_same_plan', lang) });
+    if (error.code === 'DOWNGRADE_AFTER_EXPIRY') return res.status(400).json({ message: t('downgrade_after_expiry', lang) });
+    if (error.code === 'LIFETIME_UPGRADE_ONLY') return res.status(400).json({ message: t('lifetime_upgrade_only', lang) });
     if (error.code === 'REFERENCE_REQUIRED') return res.status(400).json({ message: t('payment_reference_required', lang) });
     if (error.code === 'INVALID_METHOD') return res.status(400).json({ message: t('invalid_payment_method', lang) });
     if (error.code === 'PHONE_INVALID') return res.status(400).json({ message: t('invalid_phone_number', lang) });
     if (error.code === 'DUPLICATE_REFERENCE') return res.status(409).json({ message: t('duplicate_payment_reference', lang) });
+    return respondWithError(req, res, 500, 'server_error');
+  }
+};
+
+export const getEntitlementsHandler = async (req, res) => {
+  try {
+    const storeId = req.user?.current_store_id || req.user?.current_store_role?.store_id;
+    const entitlements = await getEntitlements(storeId, req.user);
+    return res.status(200).json({ entitlements });
+  } catch (error) {
+    console.error('Entitlements error:', error.message);
     return respondWithError(req, res, 500, 'server_error');
   }
 };

@@ -145,6 +145,7 @@ Categories group your products (for example Beverages, Building Materials, Cloth
 4. Click [[Create]].
 
 ## 2.4  Price Categories
+@@MIN pro
 
 PATH: [[Categories]] › [[Price Categories]]
 
@@ -229,6 +230,7 @@ Use this when you count the stock on the shelves, to check that what the system 
 > NOTE: Count regularly (for example monthly) to catch shrinkage early. Open a count with [[View]] to see exactly what was changed.
 
 ## 3.5  Stock Transfer Between Stores
+@@MIN pro
 
 PATH: [[Inventory]] › [[Stock Transfer]]
 
@@ -495,6 +497,7 @@ PATH: [[Reports]] › [[Sales Reports]]
 - [[Debits (Outstanding) Report]] — credit sales with a balance still unpaid.
 
 ## 7.3  Purchase Reports
+@@MIN pro
 
 PATH: [[Reports]] › [[Purchases Reports]]
 
@@ -512,6 +515,7 @@ PATH: [[Reports]] › [[Purchases Reports]]
 - [[Purchase returns]] — goods returned to suppliers.
 
 ## 7.4  Profit Reports and the Net Profit Report
+@@MIN pro
 
 PATH: [[Reports]] › [[Profit Reports]]
 
@@ -529,6 +533,7 @@ PATH: [[Reports]] › [[Net Profit Report]]
 The Net Profit Report shows what your business really earned after all costs: Total Income, Gross Profit (before expenses), Total Expenses and Net Profit, with the expenses broken down by category. In short: Net Profit = Total Income − Total Expenses.
 
 ## 7.5  Inventory Reports
+@@MIN pro
 
 PATH: [[Reports]] › [[Inventory Reports]]
 
@@ -686,6 +691,7 @@ Every user can edit their own profile without any special permission.
 > NOTE: Your Preferred Language also decides which language of the User Guide is offered first (Chapter 14). If your password has expired, BizTrack asks you to change it before you continue.
 
 @@CH 10
+@@MIN pro
 @@TITLE Multi-Store
 
 If your business has more than one store (branch), BizTrack lets you manage them under one account — each store keeps its own stock, sales and staff.
@@ -885,6 +891,7 @@ Only the account owner can pay for the subscription.
 Below you find the [[Payment History]]: date, plan, billing cycle, months paid, discount, amount, status and a [[Receipt]] you can download as a PDF.
 
 @@CH 13
+@@MIN premium
 @@TITLE BizTrack AI
 
 PATH: [[BizTrack AI]]
@@ -973,3 +980,38 @@ If you have a problem or need help, send a ticket.
 | SMS says it is not set up yet | The SMS service for your business must be set up (Settings → Integration, or by the BizTrack team) — see Chapter 14. |
 | I need more SMS credit | Open Messaging → Account & Top-up. Pay directly if you see payment cards, or send a top-up request (section 8.6). |
 | I ran into an error I do not understand | Send a ticket describing exactly what happened (Chapter 14). |
+
+@@LATE
+
+@@CH 17
+@@MIN premium
+@@TITLE Payroll
+
+Payroll is part of the Premium package. It keeps the people the store pays and prepares one pay run for a month. Each payslip shows basic pay, NSSF, PAYE and the net pay.
+
+## 17.1  Employees
+
+PATH: [[Payroll]] → [[Employees]]
+PERM: view_payroll
+
+1. Open [[Payroll]] → [[Employees]].
+2. Click [[Add employee]].
+3. Enter the name, phone, job title and basic salary, and whether the person is an NSSF member.
+4. Save.
+
+An employee who has left is marked inactive. A new pay run includes only active employees. Someone who is already on a pay run is marked inactive instead of being deleted, so the old payslip stays.
+
+## 17.2  A pay run
+
+PATH: [[Payroll]] → [[Pay runs]]
+PERM: manage_payroll
+
+1. Open [[Payroll]] → [[Pay runs]].
+2. Click [[New pay run]] and choose the month.
+3. The run lists each active employee with basic pay, NSSF, PAYE and net pay. Click a name to open that payslip.
+4. If you changed a salary after preparing the run, click [[Rebuild from employees]] while it is still a draft.
+5. When the wages have been paid, click [[Mark as paid]]. A paid run stays as a record.
+
+NSSF is 10% of basic pay, paid by the employee, and the same amount is the employer's NSSF. PAYE is worked out on basic pay after the employee's NSSF: nothing on the first 270,000; 8% up to 520,000; 20% up to 760,000; 25% up to 1,000,000; and 30% above that.
+
+> NOTE: These are the bands BizTrack uses on the payslip. Check them with your accountant when the tax rules change.

@@ -108,6 +108,8 @@ import aiRoutes from './routes/ai.routes.js';
 import profileRoutes from './routes/profile.routes.js';
 import importExportRoutes from './routes/importExport.routes.js';
 import expenseRoutes from './routes/expense.routes.js';
+import payrollRoutes from './routes/payroll.routes.js';
+import syncRoutes from './routes/sync.routes.js';
 import testRoutes from './routes/testRoutes.js';
 app.get("/health", (req, res) => res.json({ success: true, message: "Server is running", timestamp: new Date().toISOString() }));
 
@@ -187,6 +189,8 @@ app.use('/api/profile', profileRoutes);
 app.use('/api/import-export', importExportRoutes);
 // Expense routes
 app.use('/api/expenses', expenseRoutes);
+app.use('/api/payroll', payrollRoutes);
+app.use('/api/sync', syncRoutes);
 
 // Server
 const PORT = process.env.PORT || 5000;

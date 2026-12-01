@@ -858,6 +858,39 @@ export const recordSale = async (req, res) => {
 
     await client.query("BEGIN");
     const saleDetails = [];
+    const clientSaleId = req.body.clientSaleId ? String(req.body.clientSaleId) : '';
+
+    // A sale saved on a computer with no internet can arrive twice. The first one
+    // wins; the second returns the same invoice and does not deduct stock again.
+    if (clientSaleId) {
+      const claim = await client.query(
+        `INSERT INTO offline_sales (store_id, device_id, client_sale_id, status)
+         VALUES ($1, $2, $3, 'applying')
+         ON CONFLICT (store_id, client_sale_id) DO NOTHING
+         RETURNING id`,
+        [storeId, String(req.body.deviceId || ''), clientSaleId],
+      );
+      if (!claim.rows[0]) {
+        const existing = await client.query(
+          `SELECT invoice_number, status FROM offline_sales WHERE store_id = $1 AND client_sale_id = $2 FOR UPDATE`,
+          [storeId, clientSaleId],
+        );
+        if (existing.rows[0]?.invoice_number) {
+          await client.query('ROLLBACK');
+          return res.status(200).json({
+            success: true,
+            alreadySynced: true,
+            message: 'sale_processed_successfully',
+            invoice_number: existing.rows[0].invoice_number,
+            total_amount: amountTotal,
+            sale_type: saleType,
+            items: [],
+            customerInfo: null,
+            paymentInfo: null,
+          });
+        }
+      }
+    }
 
     // 1. Check if order already sold
     const alreadySoldCheck = await client.query(
@@ -927,7 +960,9 @@ export const recordSale = async (req, res) => {
       );
 
       if (lockResult.rows.length === 0) {
-        throw new Error(`${productName} - ${t("insufficient_stock", lang)}`);
+        const stockErr = new Error(`${productName} - ${t("insufficient_stock", lang)}`);
+        stockErr.code = 'insufficient_stock';
+        throw stockErr;
       }
 
       // Calculate stock safely (inside lock)
@@ -969,7 +1004,9 @@ export const recordSale = async (req, res) => {
       const batches = batchesResult.rows;
 
       if (batches.length === 0) {
-        throw new Error(`${productName} - ${t("insufficient_stock", lang)}`);
+        const stockErr = new Error(`${productName} - ${t("insufficient_stock", lang)}`);
+        stockErr.code = 'insufficient_stock';
+        throw stockErr;
       }
 
       // PROCESS SAFELY
@@ -1044,7 +1081,9 @@ export const recordSale = async (req, res) => {
       }
 
       if (remainingQty > 0) {
-        throw new Error(`${productName} - ${t("insufficient_stock", lang)}`);
+        const stockErr = new Error(`${productName} - ${t("insufficient_stock", lang)}`);
+        stockErr.code = 'insufficient_stock';
+        throw stockErr;
       }
 
       saleDetails.push({
@@ -1213,7 +1252,16 @@ export const recordSale = async (req, res) => {
       },
       ip: req.ip,
     });
-    
+
+    if (clientSaleId) {
+      await client.query(
+        `UPDATE offline_sales
+         SET invoice_number = $1, status = 'synced', sold_at = NOW(), updated_at = NOW()
+         WHERE store_id = $2 AND client_sale_id = $3`,
+        [invoice_number, storeId, clientSaleId],
+      );
+    }
+
     await client.query("COMMIT");
 
     notifyNewSale({
@@ -1255,6 +1303,8 @@ export const recordSale = async (req, res) => {
     res.status(400).json({
       success: false,
       error: err.message,
+      message: err.message,
+      code: err.code,
       failed_items: failedProducts,
     });
   } finally {

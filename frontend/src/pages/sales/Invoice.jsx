@@ -10,6 +10,8 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { useStoreSettings } from '../../hooks/useStoreSettings';
 import { useSaleItems } from '../../hooks/useSaleItems';
 import { salesService, productService, customerService, priceCategoryService } from '../../services/api';
+import { useOffline } from '../../offline/OfflineSync';
+import { deviceId, localCustomers, localProducts, networkDown, rememberCustomers, rememberProducts, saveOfflineSale } from '../../offline/offlineDb';
 import { Input, NumberInput, Select, Textarea, Button, ConfirmModal, FormModal, DatePicker } from '../../components/ui';
 import { formatCurrency, formatNumberWithCommas, formatQuantity, removeNumberFormatting, getMoneyInputProps, getQuantityInputProps } from '../../utils/numberUtils';
 import { getMoneyDecimals } from '../../utils/money';
@@ -45,6 +47,7 @@ const loadAll = async (fetchPage, max = 60) => {
 
 export default function Invoice() {
   const { currentStore } = useStore();
+  const { offline, syncing } = useOffline();
   const { user, can } = useAuth();
   const { showSuccess, showError, showWarning } = useToast();
   const { lang } = useLanguage();
@@ -120,21 +123,54 @@ export default function Invoice() {
   }, [settings?.defaultPriceCategory, currentStore?.id, editCode]);
 
   useEffect(() => {
-    if (!currentStore?.id) return;
-    priceCategoryService.getAll().then((r) => setPriceCategories(r.data)).catch(() => {});
+    if (!currentStore?.id) return undefined;
+    let live = true;
+    localCustomers(currentStore.id).then((rows) => { if (live && rows.length) setCustomers(rows); }).catch(() => {});
+    priceCategoryService.getAll().then((r) => { if (live) setPriceCategories(r.data); }).catch(() => {});
+    if (offline || (typeof navigator !== 'undefined' && navigator.onLine === false)) return () => { live = false; }
     loadAll(async (page) => { const r = await customerService.getAll({ page, limit: 100 }); return { rows: r.data, pages: r.pagination.totalPages }; })
-      .then(setCustomers).catch(() => {});
+      .then((rows) => { if (!live) return; setCustomers(rows); rememberCustomers(currentStore.id, rows).catch(() => {}); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [currentStore?.id, offline]);
+
+  const showSavedProducts = useCallback(async () => {
+    if (!currentStore?.id) return false;
+    try {
+      const local = await localProducts(currentStore.id);
+      if (local.length) { setProducts(local); return true; }
+    } catch { /* this computer has no saved copy yet */ }
+    return false;
   }, [currentStore?.id]);
 
   const loadProducts = useCallback(async () => {
+    const hadLocal = await showSavedProducts();
+    const noInternet = offline || (typeof navigator !== 'undefined' && navigator.onLine === false);
+    if (noInternet) {
+      if (!hadLocal) showError(t('offline_need_catalog', lang));
+      return;
+    }
     try {
       const list = priceCategory
         ? await loadAll(async (page) => { const r = await salesService.productsWithPrices({ priceCategoryId: priceCategory, page, limit: 100 }); return { rows: (r.products || []).map((p) => ({ id: p.productId || p.id, name: p.productName, barcode: p.barcode, unit: p.unit, status: p.status, price: priceFrom(p), currentStock: (p.batches || []).reduce((s, b) => s + (Number(b.availableStock) || 0), 0) })), pages: r.pagination?.totalPages || 1 }; })
         : await loadAll(async (page) => { const r = await productService.getAll({ page, limit: 100 }); return { rows: r.data.map((p) => ({ id: p.id, name: p.name, barcode: p.barcode, unit: p.unit, status: p.status, price: priceFrom(p), currentStock: Number(p.current_stock) || 0 })), pages: r.pagination.totalPages }; });
-      setProducts(list.filter((p) => p.status !== 'inactive'));
-    } catch (err) { showError(err.message); }
-  }, [priceCategory, currentStore?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+      const active = list.filter((p) => p.status !== 'inactive');
+      setProducts(active);
+      if (currentStore?.id) rememberProducts(currentStore.id, active).catch(() => {});
+    } catch (err) {
+      if (!hadLocal) showError(networkDown(err) ? t('offline_need_catalog', lang) : err.message);
+    }
+  }, [priceCategory, currentStore?.id, offline, showSavedProducts]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadProducts(); }, [loadProducts]);
+  useEffect(() => {
+    const refresh = () => { showSavedProducts(); if (currentStore?.id) localCustomers(currentStore.id).then((rows) => { if (rows.length) setCustomers(rows); }).catch(() => {}); };
+    window.addEventListener('biztrack-catalog-updated', refresh);
+    window.addEventListener('biztrack-offline-synced', refresh);
+    return () => {
+      window.removeEventListener('biztrack-catalog-updated', refresh);
+      window.removeEventListener('biztrack-offline-synced', refresh);
+    };
+  }, [showSavedProducts, currentStore?.id]);
 
   useEffect(() => {
     if (!editCode || !editReady || baseline.current) return;
@@ -177,7 +213,7 @@ export default function Invoice() {
 
   // Keep a copy of the cart on the server (it is what a sale is made from) — a moment after the last change.
   useEffect(() => {
-    if (!restored.current || editCode) return undefined;
+    if (!restored.current || editCode || offline || (typeof navigator !== 'undefined' && navigator.onLine === false)) return undefined;
     clearTimeout(syncTimer.current);
     syncTimer.current = setTimeout(() => { salesService.syncActiveCart({ cart_code: cartCode, items: cartItems(), sales_date: saleDate, amount_paid: paid, notes }).catch(() => {}); }, 800);
     return () => clearTimeout(syncTimer.current);
@@ -234,31 +270,75 @@ export default function Invoice() {
     setSaleDate(nowLocal()); setCartCode(newCode()); setOrderNumber(null);
   };
 
-  /** Sends the receipt to the printer through QZ Tray. No browser print window. */
+  /** Sends the receipt to the printer through QZ Tray. Returns false when that printer cannot be reached. */
   const printSilently = async (saleData) => {
     try {
       await printReceiptViaQz({ saleData, settings, cashierName: user?.name });
-    } catch (err) { showError(err.message || t('print_failed', lang)); }
+      return true;
+    } catch { return false; }
+  };
+  const openReceipt = (saleData) => navigate('/sales/receipt', { state: { saleData, returnTo: '/sales/invoice' } });
+
+  const sellFromThisComputer = async (body) => {
+    const saved = await saveOfflineSale({
+      storeId: currentStore.id,
+      storeName: currentStore.name,
+      clientSaleId: body.clientSaleId,
+      payload: body,
+      lines: body.items,
+    });
+    setProducts(saved.products);
+    showSuccess(t('offline_saved', lang));
+    const receiptItems = rows.filter((i) => i.rawQuantity > 0).map((i) => ({ id: i.productId, name: i.productName, quantity: i.rawQuantity, price: i.rawPrice, discount: i.rawDiscount || 0 }));
+    reset();
+    const receipt = {
+      invoice_number: saved.offlineNumber,
+      total_amount: body.amountTotal,
+      sale_type: body.saleType,
+      offline: true,
+      items: receiptItems,
+      customerInfo: { name: body.customerName, phone: body.customerPhone },
+      paymentInfo: {
+        payment_method: body.paymentMethod, sale_type: body.saleType, subtotal: body.subTotal, total_vat: body.amountTax,
+        amount_due: body.amountDue, amount_paid: body.amountPaid, amount_change: body.amountChange, total_amount: body.amountTotal,
+        total_discount: body.totalDiscount, sales_date: body.salesDate,
+      },
+    };
+    if (settings?.enableReceiptPrinting) {
+      if (settings.receiptPreview === false && await printSilently(receipt)) return;
+      openReceipt(receipt);
+    }
   };
 
   const submit = async (type) => {
-    if (busy || !validate(type)) return;
+    if (busy || syncing || !validate(type)) return;
+    const noInternet = offline || (typeof navigator !== 'undefined' && navigator.onLine === false);
+    if (noInternet && (type === 'pending' || editCode)) { showError(t('offline_pending_online', lang)); return; }
+    const clientSaleId = crypto.randomUUID();
     try {
       setBusy(type);
+      const body = { ...payload(type), clientSaleId, deviceId: deviceId() };
+      if (noInternet) { await sellFromThisComputer(body); return; }
       let code = cartCode;
       if (editCode) { await salesService.reopenOrder(editCode); code = editCode; }
       // the server sells FROM its copy of the cart, so make sure it is exactly what is on screen
       await salesService.syncActiveCart({ cart_code: code, items: cartItems() });
-      const body = { ...payload(type), cart_code: code };
-      const res = type === 'pending' ? await salesService.saveDraftOrder(body) : await salesService.recordSale(body);
+      const sent = { ...body, cart_code: code };
+      const res = type === 'pending' ? await salesService.saveDraftOrder(sent) : await salesService.recordSale(sent);
       showSuccess(res.message || 'sale_processed_successfully');
       reset(); loadProducts();
       if (type === 'pending') { if (editCode) navigate('/sales/pending'); return; }
       if (settings?.enableReceiptPrinting) {
-        if (settings.receiptPreview === false) await printSilently(res);
-        else navigate('/sales/receipt', { state: { saleData: res, returnTo: '/sales/invoice' } });
+        if (settings.receiptPreview === false && await printSilently(res)) return;
+        openReceipt(res);
       } else if (editCode) navigate('/sales/pending');
-    } catch (err) { showError(err.message || t('something_went_wrong', lang)); }
+    } catch (err) {
+      if (!editCode && type !== 'pending' && networkDown(err)) {
+        try { await sellFromThisComputer({ ...payload(type), clientSaleId, deviceId: deviceId() }); return; }
+        catch (saveErr) { showError(saveErr.message || t('something_went_wrong', lang)); return; }
+      }
+      showError(err.message || t('something_went_wrong', lang));
+    }
     finally { setBusy(null); }
   };
 
@@ -288,7 +368,10 @@ export default function Invoice() {
   const clearAll = () => { reset(); salesService.syncActiveCart({ cart_code: cartCode, items: [] }).catch(() => {}); setConfirmClear(false); };
 
   // Phone cards (as in the original BizTrack): + / − changes the quantity by one, never below 1.
-  const stepQty = (r, d) => sale.updateItem(r.id, 'quantity', shapeNumber(String(Math.max(1, (parseFloat(String(r.quantity).replace(/,/g, '')) || 0) + d)), QTY_DECIMALS));
+  const stepQty = (r, d) => {
+    const next = Math.round(((parseFloat(String(r.quantity).replace(/,/g, '')) || 0) + d) * 100) / 100;
+    sale.updateItem(r.id, 'quantity', next > 0 ? shapeNumber(String(next), QTY_DECIMALS) : '');
+  };
   const pickedIds = picked.filter((id) => rows.some((r) => r.id === id));
   const editRow = rows.find((r) => r.id === editId) || null;
   const deletePicked = () => { pickedIds.forEach((id) => sale.clearProductFromRow(id)); setPicked([]); };
@@ -300,6 +383,7 @@ export default function Invoice() {
           <div className="text-left">
             <h1 className="text-xl font-bold text-gray-900">{editCode ? `${t('edit_order', lang)} ${orderNumber ? `#${orderNumber}` : ''}` : t('invoice_sale', lang)}</h1>
             <p className="text-sm text-gray-500 mt-0.5">{currentStore?.name}</p>
+            {(offline || (typeof navigator !== 'undefined' && navigator.onLine === false)) && !editCode && <p className="text-sm text-amber-700 mt-1">{t('offline_banner', lang)}</p>}
           </div>
           <div className="flex gap-2">
             {editCode ? <Button variant="secondary" onClick={cancelEdit}>{t('back', lang)}</Button> : rows.length > 0 && <Button variant="secondary" onClick={() => setConfirmClear(true)}>{t('clear', lang)}</Button>}
@@ -334,7 +418,7 @@ export default function Invoice() {
                     searchable
                     value=""
                     placeholder={t('select_product', lang)}
-                    options={products.map((p) => ({ value: String(p.id), label: `${p.name} · ${t('price', lang)}: ${money(p.price)} · ${t('qty', lang)}: ${formatNumberWithCommas(p.currentStock)}` }))}
+                    options={products.map((p) => ({ value: String(p.id), label: `${p.name} · ${t('price', lang)}: ${money(p.price)} · ${t('qty', lang)}: ${formatQuantity(p.currentStock) || '0'}` }))}
                     onChange={(e) => { const p = products.find((x) => String(x.id) === String(e.target.value)); if (p) addProduct(p); }}
                   />
                 </div>
@@ -380,7 +464,7 @@ export default function Invoice() {
             <FormModal isOpen={!!editRow} onClose={() => setEditId(null)} title={editRow?.productName || t('edit', lang)} size="sm">
               {editRow && (
                 <div className="space-y-3 text-left">
-                  <div className="text-xs opacity-70">{t('available', lang)}: {formatNumberWithCommas(editRow.quantityLeft)}</div>
+                  <div className="text-xs opacity-70">{t('available', lang)}: {formatQuantity(editRow.quantityLeft) || '0'}</div>
                   <div className="grid grid-cols-2 gap-3">
                     <label className="block"><span className="item-label">{t('quantity', lang)}</span><NumberInput aria-label={t('quantity', lang)} value={editRow.quantity} onChange={(e) => sale.updateItem(editRow.id, 'quantity', e.target.value)} onBlur={() => { if (!editRow.quantity) sale.updateItem(editRow.id, 'quantity', '1'); }} {...getQuantityInputProps()} /></label>
                     <label className="block"><span className="item-label">{t('price', lang)}</span><NumberInput aria-label={t('price', lang)} value={editRow.price} onChange={(e) => sale.updateItem(editRow.id, 'price', e.target.value)} {...moneyInput} /></label>
@@ -408,7 +492,7 @@ export default function Invoice() {
                   {rows.length === 0 && <tr><td colSpan={7} className="px-3 py-10 text-center text-gray-400">{t('add_at_least_one_item', lang)}</td></tr>}
                   {rows.map((r) => (
                     <tr key={r.id} className="border-t border-gray-100 align-middle">
-                      <td className="px-3 py-2 text-left"><div className="font-medium text-gray-900">{r.productName}</div><div className="text-xs text-gray-400">{t(r.unit, lang)} · {t('available', lang)}: {formatNumberWithCommas(r.quantityLeft)}</div></td>
+                      <td className="px-3 py-2 text-left"><div className="font-medium text-gray-900">{r.productName}</div><div className="text-xs text-gray-400">{t(r.unit, lang)} · {t('available', lang)}: {formatQuantity(r.quantityLeft) || '0'}</div></td>
                       <td className="px-2 py-2 min-w-[8rem]"><NumberInput aria-label={t('quantity', lang)} value={r.quantity} onChange={(e) => sale.updateItem(r.id, 'quantity', e.target.value)} onBlur={() => { if (!r.quantity) sale.updateItem(r.id, 'quantity', '1'); }} {...getQuantityInputProps()} /></td>
                       <td className="px-2 py-2 min-w-[9rem]"><NumberInput aria-label={t('price', lang)} value={r.price} onChange={(e) => sale.updateItem(r.id, 'price', e.target.value)} {...moneyInput} /></td>
                       {discountEnabled && <td className="px-2 py-2 min-w-[8rem]"><NumberInput allowDecimals decimals={sale.discountType === 'percentage' ? 2 : moneyDecimals} placeholder={sale.discountType === 'percentage' ? '0' : formatNumberWithCommas(0, moneyDecimals)} aria-label={t('discount', lang)} value={r.discount} onChange={(e) => sale.updateItem(r.id, 'discount', e.target.value)} /></td>}

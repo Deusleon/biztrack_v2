@@ -2,6 +2,7 @@
 import axios from 'axios';
 import { t, toastLanguage } from './i18n';
 import { readSession, clearAuthSession, setLoginNotice } from './sessionStore';
+import { cachedResponse, rememberResponse, queueRequest } from '../offline/offlineDb';
 
 // BizTrack's API lives under /api (not /api/v1).
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
@@ -24,6 +25,57 @@ const PUBLIC_ENDPOINTS = [
 const isPublic = (url = '') => PUBLIC_ENDPOINTS.some((e) => url.includes(e));
 
 const currentLang = () => toastLanguage();
+
+// Sales keep their own outbox (stock and receipt numbers). Everything else can be saved and sent later.
+const LEAVE_TO_PAGE = ['/sales/sell-cart', '/sales/sync-cart', '/sales/cart-by-barcode', '/sync/', '/qz/', '/auth/'];
+
+const storeOf = (config) => {
+  const headers = config?.headers;
+  const fromHeader = headers && typeof headers.get === 'function' ? headers.get('X-Store-ID') : headers?.['X-Store-ID'];
+  return fromHeader || readSession('currentStoreId') || 'account';
+};
+const pathOf = (config) => String(config?.url || '').split('?')[0];
+const paramsKey = (params) => {
+  if (!params || typeof params !== 'object') return '';
+  return Object.keys(params).filter((key) => params[key] !== undefined).sort().map((key) => `${key}=${params[key] ?? ''}`).join('&');
+};
+const responseKey = (config) => `${String(config?.method || 'get').toLowerCase()} ${pathOf(config)}?${paramsKey(config.params)}`;
+const lostNetwork = (error) => {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  if (error?.response) return false;
+  return error?.code === 'ERR_NETWORK' || error?.code === 'ECONNREFUSED';
+};
+const isReplay = (config) => {
+  const headers = config?.headers;
+  const value = headers && typeof headers.get === 'function' ? headers.get('X-Offline-Replay') : headers?.['X-Offline-Replay'];
+  return value === '1' || value === 1;
+};
+const plainBody = (data) => {
+  if (typeof FormData !== 'undefined' && data instanceof FormData) return undefined;
+  if (typeof data === 'string') {
+    try { return JSON.parse(data); } catch { return undefined; }
+  }
+  if (data == null) return null;
+  try { return JSON.parse(JSON.stringify(data)); } catch { return undefined; }
+};
+const ONE_FIELD = [
+  [/\/customers(\/|$)/, 'customer'],
+  [/\/price-categories/, 'priceCategory'],
+  [/\/categories\//, 'category'],
+  [/\/products\//, 'product'],
+  [/\/suppliers\//, 'supplier'],
+  [/\/payroll\/employees/, 'employee'],
+  [/\/payroll\/runs/, 'run'],
+  [/\/roles(\/|$)/, 'role'],
+  [/\/store-users\//, 'user'],
+];
+const offlineBody = (config, data) => {
+  const row = { ...(data && typeof data === 'object' && !Array.isArray(data) ? data : {}), id: data?.id || `local-${Date.now()}` };
+  const body = { success: true, offline: true, message: t('offline_saved_change'), data: row };
+  const hit = ONE_FIELD.find(([re]) => re.test(pathOf(config)));
+  if (hit) body[hit[1]] = row;
+  return body;
+};
 
 // Request: token, current store (every store-scoped route reads X-Store-ID) and language.
 api.interceptors.request.use((config) => {
@@ -63,8 +115,16 @@ const normalizeApiError = (error) => {
 };
 
 api.interceptors.response.use(
-  (response) => (unwrap ? response.data : response),
-  (error) => {
+  async (response) => {
+    const body = unwrap ? response.data : response;
+    const config = response.config || {};
+    if (unwrap && String(config.method || 'get').toLowerCase() === 'get' && body && typeof body === 'object' && (!config.responseType || config.responseType === 'json') && !pathOf(config).includes('/sync/ping')) {
+      try { await rememberResponse(storeOf(config), { key: responseKey(config), path: pathOf(config), body }); }
+      catch { /* the screen still shows the live answer if the copy cannot be written */ }
+    }
+    return body;
+  },
+  async (error) => {
     const status = error.response?.status;
     const code = error.response?.data?.code;
     const url = error.config?.url || '';
@@ -86,6 +146,29 @@ api.interceptors.response.use(
     // 402 = the subscription has lapsed. The app locks itself (SubscriptionContext) and shows the Subscription page.
     if (status === 402 && !isPublic(url)) {
       window.dispatchEvent(new CustomEvent('biztrack:subscription-locked', { detail: { code } }));
+    }
+
+    const config = error.config || {};
+    if (!error.response && lostNetwork(error) && !isReplay(config)) {
+      const method = String(config.method || 'get').toLowerCase();
+      if (method === 'get') {
+        const saved = await cachedResponse(storeOf(config), responseKey(config), pathOf(config)).catch(() => null);
+        if (saved) return saved;
+      } else if (!LEAVE_TO_PAGE.some((part) => url.includes(part)) && config.responseType !== 'blob') {
+        const data = plainBody(config.data);
+        if (data !== undefined) {
+          await queueRequest({
+            id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `local-${Date.now()}`,
+            storeId: storeOf(config),
+            createdAt: new Date().toISOString(),
+            method,
+            url: pathOf(config),
+            params: config.params || null,
+            body: data,
+          });
+          return offlineBody(config, data);
+        }
+      }
     }
 
     return Promise.reject(normalizeApiError(error));

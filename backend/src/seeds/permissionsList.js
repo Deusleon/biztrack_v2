@@ -253,6 +253,9 @@ const permissions = [
   { name: 'ai_explain_reports', description: 'Use AI to explain verified reports', module: 'BizTrack AI', submodule: 'Actions', display_no: 207 },
   { name: 'ai_view_audit', description: 'View BizTrack AI audit activity', module: 'BizTrack AI', submodule: 'Administration', display_no: 208 },
 
+  { name: 'view_payroll', description: 'View employees and pay runs', module: 'Payroll', submodule: 'Payroll', display_no: 220 },
+  { name: 'manage_payroll', description: 'Add employees and prepare pay runs', module: 'Payroll', submodule: 'Payroll', display_no: 221 },
+
 ];
 
 export default permissions;

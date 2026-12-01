@@ -6,13 +6,16 @@ import { checkPermission } from '../middlewares/checkPermission.js';
 import { checkStoreMember } from '../middlewares/permissions.js';
 import validate from '../middlewares/validate.js';
 import { validatePriceCategory } from '../validators/priceCategory.validator.js';
+import { featureGate } from '../middlewares/featureGate.js';
 const router = express.Router();
 
-// Routes
-router.get('/:storeId', verifyToken, checkStoreMember, priceCategoryController.getPriceCategories); // Get all price categories for a store
+// Reading the list stays open. Sales, stock value, and goods receiving use the store's one selling price.
+// Adding another price category is a Pro feature.
+router.get('/:storeId', verifyToken, checkStoreMember, priceCategoryController.getPriceCategories);
 
 router.post('/', 
-    verifyToken, 
+    verifyToken,
+    featureGate('price_categories'), 
     checkPermission('create_price_categories'),
     validatePriceCategory, // Validate the input
     validate,

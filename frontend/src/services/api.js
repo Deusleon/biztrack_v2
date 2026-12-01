@@ -111,6 +111,12 @@ export const productService = {
   removeMany: async (ids) => { const out = []; for (const id of ids) out.push(await api.delete(`/products/bulk/${id}`)); return { success: true, message: out[out.length - 1]?.message }; },
 };
 
+export const syncService = {
+  ping: () => api.get('/sync/ping'),
+  push: (deviceId, sales) => api.post('/sync/offline-sales', { deviceId, sales }),
+  catalog: (priceCategoryId) => api.get('/sync/catalog', { params: { priceCategoryId: priceCategoryId || undefined } }),
+};
+
 // ─── sales (POS, pending orders, history, returns, credit/debits) ───────────────────────────────────
 // The server's own bodies are passed through as-is (the pages need fields like invoice_number, order_number, items…);
 // only the list endpoints that page get the normalized { data, pagination } shape.
@@ -236,6 +242,18 @@ export const expenseService = {
   create: async (data) => { const r = await api.post('/expenses', data); return { success: true, data: r.data, message: r.message }; },
   update: async (id, data) => { const r = await api.put(`/expenses/${id}`, data); return { success: true, data: r.data, message: r.message }; },
   remove: async (id) => asDone(await api.delete(`/expenses/${id}`)),
+};
+
+export const payrollService = {
+  employees: async (params = {}) => asList(await api.get('/payroll/employees', { params }), 'employees'),
+  saveEmployee: async (data, id) => asOne(await api[id ? 'put' : 'post'](id ? `/payroll/employees/${id}` : '/payroll/employees', data), 'employee'),
+  removeEmployee: async (id) => asDone(await api.delete(`/payroll/employees/${id}`)),
+  runs: async () => { const r = await api.get('/payroll/runs'); return { success: true, data: r.runs || [] }; },
+  run: async (id) => asOne(await api.get(`/payroll/runs/${id}`), 'run'),
+  createRun: async (data) => asOne(await api.post('/payroll/runs', data), 'run'),
+  rebuildRun: async (id) => asOne(await api.post(`/payroll/runs/${id}/rebuild`, {}), 'run'),
+  payRun: async (id) => asOne(await api.post(`/payroll/runs/${id}/pay`, {}), 'run'),
+  removeRun: async (id) => asDone(await api.delete(`/payroll/runs/${id}`)),
 };
 
 // ─── import / export (Excel) ────────────────────────────────────────────────────────────────────────
@@ -365,6 +383,7 @@ export const subscriptionService = {
   plans: async () => (await api.get('/subscriptions/plans')).plans || [],
   /** → { id, status, current_cycle, starts_at, ends_at, grace_ends_at, plan_code, plan_name, monthly_amount, annual_amount, … } or null */
   me: async () => (await api.get('/subscriptions/me')).subscription || null,
+  entitlements: async () => (await api.get('/subscriptions/entitlements')).entitlements || null,
   history: async () => (await api.get('/subscriptions/history')).transactions || [],
   /** → { transactionId, requestId, amount, currency, billingCycle, plan, providerResponse } (the person confirms on their phone) */
   checkout: async (data) => (await api.post('/subscriptions/checkout', data)).checkout,

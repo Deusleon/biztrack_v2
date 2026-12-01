@@ -14,6 +14,7 @@ router.post('/manual', verifyToken, developerOnly, subscriptionController.record
 const viewSub = (req, res, next) => (isDeveloper(req.user) ? next() : checkStorePermission(['view_subscription'])(req, res, next));
 const manageSub = (req, res, next) => (isDeveloper(req.user) ? next() : checkStorePermission(['manage_subscription'])(req, res, next));
 
+router.get('/entitlements', verifyToken, subscriptionController.getEntitlementsHandler);
 router.get('/plans', verifyToken, viewSub, subscriptionController.getPlans);
 router.get('/me', verifyToken, viewSub, subscriptionController.getMySubscription);
 router.get('/history', verifyToken, viewSub, subscriptionController.getMyTransactions);

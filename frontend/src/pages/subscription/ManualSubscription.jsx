@@ -28,6 +28,16 @@ const annualQuote = (monthly) => {
 };
 const day = (v) => (v ? new Date(v).toLocaleDateString() : '—');
 const daysLeft = (v) => (v ? Math.ceil((new Date(v).getTime() - Date.now()) / 864e5) : null);
+function subscriptionState(row) {
+  if (!row) return null;
+  const left = daysLeft(row.ends_at);
+  const grace = daysLeft(row.grace_ends_at);
+  if (left != null && left >= 0) return 'active';
+  if (grace != null && grace >= 0) return 'grace';
+  if (!row.ends_at && !row.grace_ends_at && (row.status === 'active' || row.status === 'grace')) return row.status;
+  if (!row.status) return null;
+  return 'expired';
+}
 
 /** Same extension rule as the server: add the months onto a still-running end date, otherwise start from today. */
 function nextEnd(store, months) {
@@ -76,14 +86,17 @@ export default function ManualSubscription() {
 
   const store = stores.find((s) => s.id === storeId) || null;
   const plan = plans.find((p) => p.code === planCode) || null;
+  const currentPlan = plans.find((p) => p.code === store?.plan_code) || null;
   const months = cycle === 'annual' || cycle === 'lifetime' || cycle === 'maintenance' ? 12 : Math.min(24, Math.max(1, parseInt(monthCount, 10) || 1));
-  const fixedAmount = (plan && (cycle === 'lifetime' || cycle === 'maintenance'))
+  const lifetimeUpgrade = !!(plan && currentPlan && cycle === 'lifetime' && store?.current_cycle === 'lifetime' && ['active', 'grace'].includes(store?.status) && (plan.rank || 0) > (currentPlan.rank || 0));
+  const fullFixed = (plan && (cycle === 'lifetime' || cycle === 'maintenance'))
     ? Number(cycle === 'lifetime' ? plan.metadata?.lifetimeAmount : plan.metadata?.maintenanceAmount) || 0
     : null;
-  const quote = plan ? (fixedAmount != null ? { months: 12, gross: fixedAmount, rate: 0, discount: 0, amount: fixedAmount } : cycle === 'annual' ? annualQuote(plan.monthly_amount) : prepaidQuote(plan.monthly_amount, months)) : null;
+  const fixedAmount = fullFixed == null ? null : (lifetimeUpgrade ? Math.max(0, fullFixed - (Number(currentPlan?.metadata?.lifetimeAmount) || 0)) : fullFixed);
+  const quote = plan ? (fixedAmount != null ? { months: lifetimeUpgrade ? 0 : 12, gross: fixedAmount, rate: 0, discount: 0, amount: fixedAmount, upgrade: lifetimeUpgrade } : cycle === 'annual' ? annualQuote(plan.monthly_amount) : prepaidQuote(plan.monthly_amount, months)) : null;
   const expiry = store && quote ? nextEnd(store, quote.months) : null;
   const left = daysLeft(store?.ends_at);
-  const state = !store?.status ? null : left != null && left >= 0 ? 'active' : store.grace_ends_at && daysLeft(store.grace_ends_at) >= 0 ? 'grace' : 'expired';
+  const state = subscriptionState(store);
 
   const pickStore = (id) => {
     setStoreId(id);
@@ -170,6 +183,7 @@ export default function ManualSubscription() {
             {quote && (
               <div className="border border-gray-100 rounded p-3 text-sm space-y-1">
                 <p>{t('amount_to_pay', lang)}: <b>{money(quote.amount, plan.currency)}</b>{quote.discount > 0 ? ` · ${t('prepaid_discount', lang, { percent: Math.round(quote.rate * 100) })} · ${money(quote.discount, plan.currency)}` : ''}</p>
+                {quote.upgrade && <p className="text-primary">{t('upgrade_note', lang)}</p>}
                 <p>{t('months_paid', lang)}: <b>{quote.months}</b></p>
                 <p>{t('new_expiry', lang)}: <b>{expiry ? expiry.toLocaleDateString() : '—'}</b></p>
               </div>

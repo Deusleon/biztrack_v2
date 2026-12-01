@@ -1,5 +1,7 @@
 import pool from '../config/db.js';
 import { t } from '../utils/translate.js';
+import { assertPackageCapacity, packageLimitResponse } from '../services/packageAccess.js';
+import { isDeveloper } from '../middlewares/developerOnly.js';
 import { respondWithError } from '../utils/response.js';
 import { getIO } from '../utils/socket.js';
 import * as _n4 from 'bcryptjs';
@@ -18,6 +20,18 @@ export const createStore = async (req, res) => {
     store_code: store_code,
     location: location,
   };
+
+  const actingStore = req.user.current_store_id || req.user.current_store_role?.store_id;
+  if (actingStore) {
+    try {
+      await assertPackageCapacity(pool, { storeId: actingStore, ownerId: userId, kind: 'stores', developer: isDeveloper(req.user) });
+    } catch (error) {
+      const limited = packageLimitResponse(error, lang, t);
+      if (limited) return res.status(limited.status).json({ message: limited.message });
+      console.error('Create store package check:', error);
+      return res.status(500).json({ message: t('server_error', lang) });
+    }
+  }
 
   try {
     // Check if store already exists for this user

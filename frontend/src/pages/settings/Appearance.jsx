@@ -4,6 +4,7 @@ import MainLayout from '../../components/MainLayout';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { Button } from '../../components/ui';
+import InstallAppCard from '../../components/InstallAppCard';
 import { t } from '../../utils/i18n';
 
 const luminance = (hex) => { const n = parseInt(hex.replace('#', ''), 16); const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255]; return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
@@ -36,6 +37,7 @@ export default function Appearance() {
         <div className="bg-white rounded shadow p-5 text-left space-y-3"><h2 className="text-sm font-semibold text-gray-800">{t('custom_theme', lang)}</h2>
           <div className="flex flex-wrap items-end gap-4">{[['primary', 'primary_color'], ['accent', 'accent_color']].map(([k, label]) => <label key={k} className="text-sm text-gray-700"><span className="block mb-1">{t(label, lang)}</span><input type="color" value={custom[k]} onChange={(e) => setCustom((c) => ({ ...c, [k]: e.target.value }))} className="h-10 w-20 rounded border border-gray-300 cursor-pointer" /></label>)}<Button onClick={applyCustom}>{t('apply', lang)}</Button><Button variant="secondary" onClick={() => setPresetTheme('navy')}>{t('reset_to_default', lang)}</Button></div>
           <p className="text-xs text-gray-500">{t('theme_note', lang)}</p></div>
+        <div className="bg-white rounded shadow p-5"><InstallAppCard /></div>
       </div>
     </MainLayout>
   );

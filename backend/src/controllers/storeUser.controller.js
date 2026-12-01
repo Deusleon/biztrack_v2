@@ -7,6 +7,7 @@ import * as _n9 from 'bcryptjs';
 const bcrypt = _n9.default ?? _n9;
 import { logActivity } from '../utils/activityLog.js';
 import { t } from '../utils/translate.js';
+import { assertPackageCapacity, packageLimitResponse } from '../services/packageAccess.js';
 import { getIO } from '../utils/socket.js';
 // Add user to store with a role
 export const addUserToStore = async (req, res) => {
@@ -14,6 +15,7 @@ export const addUserToStore = async (req, res) => {
     const lang = req.headers['x-language'] || req.user.preferred_language || 'en';
 
     try {
+        await assertPackageCapacity(pool, { storeId: store_id, kind: 'users', developer: isDeveloper(req.user) });
         // Check if store exists
         const storeResult = await pool.query('SELECT * FROM stores WHERE id = $1', [store_id]);
         if (storeResult.rows.length === 0) {
@@ -65,6 +67,8 @@ export const addUserToStore = async (req, res) => {
             store_user: result.rows[0]
         });
     } catch (err) {
+        const limited = packageLimitResponse(err, lang, t);
+        if (limited) return res.status(limited.status).json({ message: limited.message });
         console.error('Add user to store error:', err.message);
         res.status(500).json({ message: t('server_error', lang) });
     }
@@ -83,6 +87,15 @@ export const createUserForStore = async (req, res) => {
     return res.status(400).json({ message: t('password_too_short_8', lang) });
   }
  
+  try {
+    await assertPackageCapacity(pool, { storeId, kind: 'users', developer: isDeveloper(req.user) });
+  } catch (err) {
+    const limited = packageLimitResponse(err, lang, t);
+    if (limited) return res.status(limited.status).json({ message: limited.message });
+    console.error('Create user package check:', err.message);
+    return res.status(500).json({ message: t('server_error', lang) });
+  }
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
