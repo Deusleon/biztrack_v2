@@ -7,7 +7,7 @@ import { supplierService, productService } from '../../services/api';
 import { t } from '../../utils/i18n';
 import { formatDateOnly } from '../../utils/formatDateLocalized';
 
-const TONES = { green: 'bg-green-50 text-green-700', red: 'bg-red-50 text-red-700', amber: 'bg-amber-50 text-amber-700', gray: 'bg-gray-100 text-gray-600', blue: 'bg-blue-50 text-blue-700' };
+const TONES = { green: 'bg-green-100 text-green-800 border border-green-300', red: 'bg-red-100 text-red-800 border border-red-300', amber: 'bg-amber-100 text-amber-800 border border-amber-300', gray: 'bg-gray-100 text-gray-700 border border-gray-300', blue: 'bg-blue-100 text-blue-800 border border-blue-300' };
 const TONE_OF = { approved: 'green', received: 'green', paid: 'green', passed: 'green', completed: 'green', active: 'green', credited: 'green',
   pending_approval: 'amber', pending_inspection: 'amber', partially_received: 'amber', partial: 'amber', pending: 'amber', draft: 'gray', unpaid: 'red', overdue: 'red',
   cancelled: 'red', canceled: 'red', rejected: 'red', failed: 'red', shipped: 'blue', received_by_supplier: 'blue' };

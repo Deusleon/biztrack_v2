@@ -1173,6 +1173,7 @@ export const recordSale = async (req, res) => {
 
     paymentInfo.payment_status = status;
     paymentInfo.due_date = dueDate;
+    paymentInfo.cashier_name = req.user.name || null;
 
     // Update cart status
     await client.query(
@@ -2362,11 +2363,12 @@ export const getSaleDetails = async (req, res) => {
     const paymentResult = await pool.query(
       `SELECT p.*, u.name as cashier_name,
               COALESCE(cs.amount_paid, p.amount_paid) AS amount_paid,
-              COALESCE(cs.amount_due, p.amount_due) AS amount_due
+              COALESCE(cs.amount_due, p.amount_due) AS amount_due,
+              cs.due_date
              FROM payments p
              JOIN users u ON p.user_id = u.id
              LEFT JOIN LATERAL (
-               SELECT amount_paid, amount_due
+               SELECT amount_paid, amount_due, due_date
                FROM credit_sales
                WHERE invoice_number = p.invoice_number
                  AND store_id = p.store_id
@@ -4344,6 +4346,7 @@ export const sellPendingOrder = async (req, res) => {
 
     paymentInfo.payment_status = status;
     paymentInfo.due_date = dueDate;
+    paymentInfo.cashier_name = req.user.name || null;
 
     // 12. Update cart status to Sold
     await client.query(

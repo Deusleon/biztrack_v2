@@ -8,7 +8,7 @@ import { aiService } from '../services/api';
 import { Button, Textarea } from './ui';
 import { t } from '../utils/i18n';
 
-const SEV = { critical: 'bg-red-50 text-red-700', warning: 'bg-amber-50 text-amber-700', info: 'bg-blue-50 text-blue-700', positive: 'bg-green-50 text-green-700' };
+const SEV = { critical: 'bg-red-100 text-red-800 border border-red-300', warning: 'bg-amber-100 text-amber-800 border border-amber-300', info: 'bg-blue-100 text-blue-800 border border-blue-300', positive: 'bg-green-100 text-green-800 border border-green-300' };
 
 /** Two cards for the Dashboard: today's business summary written by the AI (verified figures), and a box to ask BizTrack AI a question. */
 export default function DashboardAiCards() {

@@ -65,7 +65,7 @@ export default function StockTransfer() {
 
   const columns = [
     { key: 'reference_number', label: t('reference', lang), render: (x) => <span className="font-medium text-gray-900">{x.reference_number}</span> },
-    { key: 'direction', label: t('direction', lang), render: (x) => <span className={`px-2 py-0.5 rounded text-xs font-medium ${incoming(x) ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>{t(incoming(x) ? 'incoming' : 'outgoing', lang)}</span> },
+    { key: 'direction', label: t('direction', lang), render: (x) => <span className={`px-2 py-0.5 rounded text-xs font-medium border ${incoming(x) ? 'bg-blue-100 text-blue-800 border-blue-300' : 'bg-gray-100 text-gray-700 border-gray-300'}`}>{t(incoming(x) ? 'incoming' : 'outgoing', lang)}</span> },
     { key: 'stores', label: t('stores', lang), render: (x) => `${x.source_store_name} → ${x.destination_store_name}` },
     { key: 'created_at', label: t('date', lang), render: (x) => dateOnly(x.created_at, settings) },
     { key: 'items_count', label: t('items', lang), align: 'right' },

@@ -6,7 +6,7 @@ import { formatDateOnly } from '../../utils/formatDateLocalized';
 import { calendarDay } from '../../utils/businessTime';
 import { formatDateTime } from '../../utils/dateFormat';
 
-const TONES = { green: 'bg-green-50 text-green-700', red: 'bg-red-50 text-red-700', amber: 'bg-amber-50 text-amber-700', gray: 'bg-gray-100 text-gray-600', blue: 'bg-blue-50 text-blue-700' };
+const TONES = { green: 'bg-green-100 text-green-800 border border-green-300', red: 'bg-red-100 text-red-800 border border-red-300', amber: 'bg-amber-100 text-amber-800 border border-amber-300', gray: 'bg-gray-100 text-gray-700 border border-gray-300', blue: 'bg-blue-100 text-blue-800 border border-blue-300' };
 const STATUS_TONE = { paid: 'green', completed: 'green', approved: 'green', active: 'green', sold: 'green', cash: 'green', partial_paid: 'amber', partial: 'amber', pending: 'amber', saved: 'amber', onprocess: 'amber', credit: 'blue', partly_returned: 'amber', returned: 'red', overdue: 'red', unpaid: 'red', not_paid: 'red', rejected: 'red', cancelled: 'red', canceled: 'red' };
 export const StatusBadge = ({ value }) => {
   const { lang } = useLanguage();

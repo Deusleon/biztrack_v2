@@ -58,7 +58,7 @@ export default function Contacts() {
   const columns = [
     { key: 'name', label: t('name', lang), render: (c) => <span className="font-medium text-gray-900">{c.name || <span className="text-gray-400">—</span>}</span> },
     { key: 'phone', label: t('phone', lang) },
-    { key: 'groups', label: t('groups', lang), render: (c) => (c.groups.length ? <div className="flex flex-wrap gap-1">{c.groups.map((g) => <span key={g.id} className="px-2 py-0.5 rounded bg-gray-100 text-xs text-gray-700">{g.name}</span>)}</div> : <span className="text-gray-400">—</span>) },
+    { key: 'groups', label: t('groups', lang), render: (c) => (c.groups.length ? <div className="flex flex-wrap gap-1">{c.groups.map((g) => <span key={g.id} className="px-2 py-0.5 rounded bg-gray-100 text-xs text-gray-700 border border-gray-300">{g.name}</span>)}</div> : <span className="text-gray-400">—</span>) },
   ];
   return (
     <MainLayout>

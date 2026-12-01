@@ -75,7 +75,7 @@ export default function StockAdjustment() {
   const columns = [
     { key: 'created_at', label: t('date', lang), render: (a) => dateOnly(a.created_at, settings) },
     { key: 'product_name', label: t('product_name', lang), render: (a) => <span className="font-medium text-gray-900">{a.product_name}</span> },
-    { key: 'adjustment_type', label: t('type', lang), render: (a) => <span className={`px-2 py-0.5 rounded text-xs font-medium ${a.adjustment_type === 'add' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>{t(a.adjustment_type === 'add' ? 'stock_add' : 'stock_subtract', lang)}</span> },
+    { key: 'adjustment_type', label: t('type', lang), render: (a) => <span className={`px-2 py-0.5 rounded text-xs font-medium border ${a.adjustment_type === 'add' ? 'bg-green-100 text-green-800 border-green-300' : 'bg-red-100 text-red-800 border-red-300'}`}>{t(a.adjustment_type === 'add' ? 'stock_add' : 'stock_subtract', lang)}</span> },
     { key: 'quantity', label: t('quantity', lang), align: 'right', render: (a) => `${a.adjustment_type === 'add' ? '+' : '−'}${formatNumberWithCommas(a.quantity)} ${t(a.unit || a.product_unit, lang)}` },
     { key: 'reason', label: t('reason', lang), render: (a) => t(a.reason, lang) },
     { key: 'created_by_name', label: t('created_by', lang), render: (a) => a.created_by_name || '—' },

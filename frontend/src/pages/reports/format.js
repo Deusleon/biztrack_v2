@@ -4,14 +4,18 @@ import { t } from '../../utils/i18n';
 
 /** What kind of value a report column holds, from its NAME (every report endpoint uses the same naming). */
 export const kindOf = (key) => {
-  const k = key.toLowerCase();
+  const k = String(key || '').toLowerCase();
   if (/(^|_)(status|sale_type|adjustment_type|movement_type|payment_method|refund_method|return_reason|reason|condition|batch_status|aging_group|unit)$/.test(k)) return 'label';
-  if (/(percentage|margin|rate)$/.test(k) && !/(price|cost)/.test(k)) return 'percent';
+  if (/(percentage|margin|rate|percent)$/.test(k) && !/(price|cost)/.test(k)) return 'percent';
   if (/(^|_)(date|created_at|received_at|period)$/.test(k) || k.endsWith('_date')) return 'date';
   if (/(^|_)(phone|number|name|note|notes|batch_number|barcode|mode|supplier_invoice_number|bill_number|reference_number|po_number|grn_number)$/.test(k) || k.endsWith('_number') || k.endsWith('_name') || k.endsWith('_phone') || k === 'discount_mode') return 'text';
-  if (/(amount|price|cost|revenue|profit|loss|value|balance|outstanding|paid|due|payable|worth|expenses|shipping|charges|tax|invoiced|discount|sales|refund)/.test(k) && !/(count|invoices|orders|_qty|quantity|items|days)$/.test(k) && !/^(total_invoices|total_orders|total_suppliers|total_products|total_batches|total_periods|total_days|total_transactions|total_items_sold|total_quantity_sold|total_quantity)$/.test(k)) return 'money';
+  // A day count such as days_outstanding. An amount that only mentions days (over_90_days_amount) stays money.
+  if (/(^|_)days($|_)/.test(k) && !/(amount|price|cost|value|paid|balance|worth)/.test(k)) return 'number';
+  if (/(amount|price|cost|revenue|profit|loss|value|balance|outstanding|paid|due|payable|worth|expenses|shipping|charges|tax|invoiced|discount|sales|refund|subtotal|purchase)/.test(k) && !/(count|invoices|orders|_qty|quantity|items|days)$/.test(k) && !/^(total_invoices|total_orders|total_suppliers|total_products|total_batches|total_periods|total_days|total_transactions|total_items_sold|total_quantity_sold|total_quantity)$/.test(k)) return 'money';
+  // total_cash / total_credit (and cash_paid, credit_due). Invoice counts and cashier headcount stay counts.
+  if (/(^|_)(cash|credit)(_|$)/.test(k) && !/(invoice|cashier)/.test(k)) return 'money';
   if (/(^|_)total$/.test(k) && !/(qty|quantity|items|count|stock)/.test(k)) return 'money';
-  if (/(quantity|qty|count|invoices|orders|items|stock|days|total_in|total_out|minimum|products|categories|suppliers|batches|periods|transactions|returns|transfers)/.test(k)) return 'number';
+  if (/(quantity|qty|count|invoices|orders|items|stock|days|total_in|total_out|minimum|products|categories|suppliers|batches|periods|transactions|returns|transfers|cashiers|customers|debtors|methods)/.test(k)) return 'number';
   return 'text';
 };
 

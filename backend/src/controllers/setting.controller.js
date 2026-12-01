@@ -10,6 +10,21 @@ import { DEFAULT_NOTIFICATION_SETTINGS } from '../services/notification.service.
 import { runNotificationsForStoreNow } from '../services/notificationScheduler.js';
 import { invalidateStoreSecurityPolicy } from '../utils/securityPolicy.js';
 import { cache } from '../utils/cache.js';
+import { getStoreMembership, getPermissionSet } from '../utils/accessCache.js';
+
+// Same permissions as the save route. Checked against the store in the URL, so
+// Admin or a custom role can save when that role actually has one of them.
+const SETTINGS_SAVE_PERMISSIONS = [
+  'edit_configurations',
+  'view_security',
+  'view_appearance',
+  'manage_notifications',
+  'manage_uploads',
+  'view_bulk_operations',
+  'view_tools',
+  'manage_integration',
+];
+
 // Get store settings from the database
 export const getStoreSettings = async (req, res) => {
   const lang = req.user.lang || req.headers["x-language"] || "en";
@@ -181,26 +196,19 @@ export const updateStoreSettings = async (req, res) => {
       return res.status(404).json({ message: t("store_not_found", lang) });
     }
 
-    const storeUserRes = await pool.query(
-      `SELECT su.*, r.name AS role_name
-   FROM store_users su
-   JOIN roles r ON r.id = su.role_id
-   WHERE su.user_id = $1 AND su.store_id = $2
-   LIMIT 1`,
-      [userId, id]
-    );
-
-    if (storeUserRes.rows.length === 0) {
-      throw new Error("Access denied, user not assigned to this store.");
-    }
-
-    const storeUser = storeUserRes.rows[0];
-    const userRole = storeUserRes.rows[0].role_name;
-
-    const allowedRoles = ["Owner", "Manager"];
-
-    if (!allowedRoles.includes(userRole)) {
-      throw new Error("Access denied, insufficient permissions.");
+    // Role name used to be limited to Owner and Manager. Admin, and any custom
+    // role with a settings permission, was refused and the refusal came back as
+    // "Something went wrong".
+    if (!isDeveloper(req.user)) {
+      const { member } = await getStoreMembership(userId, id);
+      if (!member) {
+        return respondWithError(req, res, 403, 'not_part_of_store');
+      }
+      const allowed = await getPermissionSet(userId, id);
+      const canSave = SETTINGS_SAVE_PERMISSIONS.some((name) => allowed.has(name));
+      if (!canSave) {
+        return respondWithError(req, res, 403, 'insufficient_permissions');
+      }
     }
 
     // 2. Fetch store_settings if exists

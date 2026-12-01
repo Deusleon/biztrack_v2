@@ -209,7 +209,11 @@ const buildTotalsRow = (rows, columns, totalKeys, totalLabel) => {
       const numeric = parseNumericValue(row[idx]);
       if (!Number.isNaN(numeric)) sum += numeric;
     }
-    totalRow[idx] = sum.toFixed(2);
+    const fixed = sum.toFixed(2);
+    const [intPart, decPart] = fixed.split(".");
+    const signed = intPart.startsWith("-");
+    const digits = signed ? intPart.slice(1) : intPart;
+    totalRow[idx] = `${signed ? "-" : ""}${digits.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${decPart}`;
   }
 
   // Label placement: right before a single totaled column when possible,
@@ -221,6 +225,7 @@ const buildTotalsRow = (rows, columns, totalKeys, totalLabel) => {
     labelIdx = columns.findIndex(
       (col, idx) =>
         !totalIndexes.includes(idx) &&
+        !isIndexColumn(col) &&
         col.key !== "image" &&
         col.key !== "image_url",
     );
@@ -556,17 +561,24 @@ const extractTextFromReactNode = (node) => {
 // Every table PDF follows the same rules: an index number first, money right-aligned, quantities
 // left-aligned, and each heading aligned exactly like the figures beneath it.
 const INDEX_KEY = "__index";
+const INDEX_KEYS = new Set(["index", "no", "#", "__index", "__no", "no."]);
+// A table that already has a number column (reports use __no, lists use index) must not gain a second one.
+const isIndexColumn = (col) => {
+  const key = String(col?.key || "").toLowerCase();
+  const title = String(col?.title || col?.label || "").toLowerCase();
+  return INDEX_KEYS.has(key) || title === "no." || title === "no" || title === "#";
+};
 const effectiveAlign = (col) => {
-  if (col.key === INDEX_KEY || col.key === "index" || col.key === "__no") return "left";
+  if (isIndexColumn(col)) return "left";
   const kind = col.type || kindOf(`${col.key || ""} ${col.title || ""} ${col.label || ""}`);
   if (kind === "money") return "right";
   if (kind === "number" || kind === "qty" || kind === "percent") return "left";
   return "left";
 };
 const withIndexColumn = (columns) =>
-  columns.some((c) => ["index", "no", "#", INDEX_KEY].includes(c.key))
+  (columns || []).some(isIndexColumn)
     ? columns
-    : [{ key: INDEX_KEY, title: "no.", cellWidth: 10 }, ...columns];
+    : [{ key: INDEX_KEY, title: "no.", cellWidth: 10 }, ...(columns || [])];
 
 const getColumnDisplayValue = (row, col, index) => {
   if (col.key === INDEX_KEY) return String(index + 1);
@@ -832,8 +844,7 @@ export const exportToPDF = async (
       const labelKey =
         columns.find(
           (col) =>
-            col.key !== "index" &&
-            col.key !== INDEX_KEY &&
+            !isIndexColumn(col) &&
             !totalColumns.includes(col.key) &&
             col.key !== "image" &&
             col.key !== "image_url",

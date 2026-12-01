@@ -84,6 +84,7 @@ const verifyToken = async (req, res, next) => {
 
     req.user = {
       ...decoded,
+      name: user.name,
       email: user.email,
       status: user.status,
       preferred_language: user.preferred_language,

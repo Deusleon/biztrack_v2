@@ -76,7 +76,7 @@ function GatewayCard({ meta, saved, canEdit, lang, onSaved }) {
           <h2 className="text-sm font-semibold text-gray-800">{meta.name}</h2>
           <p className="text-xs text-gray-500 mt-0.5">{t(meta.desc, lang)}</p>
         </div>
-        <span className={`px-2 py-0.5 rounded text-xs font-medium shrink-0 ${configured ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}`}>{t(configured ? 'configured' : 'not_configured', lang)}</span>
+        <span className={`px-2 py-0.5 rounded text-xs font-medium shrink-0 border ${configured ? 'bg-green-100 text-green-800 border-green-300' : 'bg-gray-100 text-gray-700 border-gray-300'}`}>{t(configured ? 'configured' : 'not_configured', lang)}</span>
       </div>
       {meta.fields.map((f) => (
         <Input key={f.key} label={t(f.label, lang)} type={f.secret ? 'password' : 'text'} value={form[f.key] || ''} autoComplete="off" disabled={!canEdit}
@@ -138,7 +138,7 @@ function EmailGatewayCard({ saved, canEdit, lang, onSaved }) {
     <div className="bg-white rounded shadow p-5 text-left space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div><h2 className="text-sm font-semibold text-gray-800">{t('email_gateway', lang)}</h2><p className="text-xs text-gray-500 mt-0.5">{t('email_gateway_desc', lang)}</p></div>
-        <span className={`px-2 py-0.5 rounded text-xs font-medium shrink-0 ${saved?.is_active ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}`}>{t(saved?.is_active ? 'active' : saved ? 'inactive' : 'not_configured', lang)}</span>
+        <span className={`px-2 py-0.5 rounded text-xs font-medium shrink-0 border ${saved?.is_active ? 'bg-green-100 text-green-800 border-green-300' : 'bg-gray-100 text-gray-700 border-gray-300'}`}>{t(saved?.is_active ? 'active' : saved ? 'inactive' : 'not_configured', lang)}</span>
       </div>
       <p className="text-sm text-gray-600 whitespace-pre-wrap bg-gray-50 border border-gray-100 rounded p-3">{t('cpanel_email_guide', lang)}</p>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -247,7 +247,7 @@ export default function Integrations() {
         <EmailGatewayCard saved={emailRow} canEdit={canManage} lang={lang} onSaved={loadIntegrations} />
 
         <div className="bg-white rounded shadow p-5 text-left space-y-3">
-          <div className="flex items-center justify-between gap-3 flex-wrap"><h2 className="text-sm font-semibold text-gray-800">{t('google_drive_backup', lang)}</h2><span className={`px-2 py-0.5 rounded text-xs font-medium ${status?.configured ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}`}>{t(status?.configured ? 'configured' : 'not_configured', lang)}</span></div>
+          <div className="flex items-center justify-between gap-3 flex-wrap"><h2 className="text-sm font-semibold text-gray-800">{t('google_drive_backup', lang)}</h2><span className={`px-2 py-0.5 rounded text-xs font-medium border ${status?.configured ? 'bg-green-100 text-green-800 border-green-300' : 'bg-gray-100 text-gray-700 border-gray-300'}`}>{t(status?.configured ? 'configured' : 'not_configured', lang)}</span></div>
           {status && <ul className="text-sm divide-y divide-gray-100"><li className="py-1.5 flex justify-between"><span className="text-gray-500">{t('backup_schedule_info', lang)}</span><span>{status.schedule_time} · {status.timezone}</span></li><li className="py-1.5 flex justify-between"><span className="text-gray-500">{t('backup_retention_info', lang)}</span><span>{status.retention_days} {t('days', lang)}</span></li><li className="py-1.5 flex justify-between"><span className="text-gray-500">{t('last_backup', lang)}</span><span>{status.last_backup ? `${when(status.last_backup.completed_at || status.last_backup.created_at)} · ${size(Number(status.last_backup.size_bytes))}` : '—'}</span></li>{status.running && <li className="py-1.5 text-amber-700">{t('backup_started_msg', lang)}…</li>}</ul>}
           {canManage && <div className="flex flex-wrap gap-2"><Button variant="secondary" loading={busy === 'test'} onClick={() => act('test', () => backupService.testConnection(), 'drive_connected_as')}>{t('test_connection', lang)}</Button><Button loading={busy === 'run' || status?.running} onClick={() => act('run', () => backupService.runNow(), 'backup_started_msg')}>{t('run_backup_now', lang)}</Button><Button variant="secondary" onClick={load}>{t('refresh', lang)}</Button></div>}
         </div>

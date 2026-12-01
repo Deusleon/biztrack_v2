@@ -69,7 +69,7 @@ export default function PriceCategories() {
   const columns = [
     { key: 'name', label: t('name', lang), render: (r) => <span className="font-medium text-gray-900">{r.name}</span> },
     { key: 'description', label: t('description', lang), render: (r) => r.description || <span className="text-gray-400">{t('n_a', lang)}</span> },
-    { key: 'is_active', label: t('status', lang), render: (r) => <span className={`px-2 py-0.5 rounded text-xs font-medium ${r.is_active ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>{r.is_active ? t('active', lang) : t('inactive', lang)}</span> },
+    { key: 'is_active', label: t('status', lang), render: (r) => <span className={`px-2 py-0.5 rounded text-xs font-medium border ${r.is_active ? 'bg-green-100 text-green-800 border-green-300' : 'bg-red-100 text-red-800 border-red-300'}`}>{r.is_active ? t('active', lang) : t('inactive', lang)}</span> },
   ];
   const exp = useListExport({ columns, list, fetcher: fetchPriceCategories });
   const hasActions = canUpdate || canDelete;

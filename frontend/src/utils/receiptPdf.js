@@ -403,8 +403,9 @@ function renderDocumentReceipt(data, receiptSize) {
   if (creditSale || due > 0) {
     doc.text(`${t("amount_due") || "Amount Due"}: ${fmt(paymentInfo.amountDue)}`, colRightX, payY + smallFs * 0.35);
     payY += smallFs * 0.35 + 1;
-    if (paymentInfo.dueDate) {
-      doc.text(`${t("due_date") || "Due Date"}: ${formatDateLocalized(paymentInfo.dueDate, settings)}`, colRightX, payY + smallFs * 0.35);
+    const dueWhen = paymentInfo.dueDate || orderInfo.sales_date;
+    if (dueWhen) {
+      doc.text(`${t("due_date") || "Due Date"}: ${formatDateLocalized(dueWhen, settings)}`, colRightX, payY + smallFs * 0.35);
       payY += smallFs * 0.35 + 1;
     }
   }
@@ -913,6 +914,10 @@ function renderReceipt(pageHeight, data, receiptSize) {
       lrRow("Change:", formatCurrency(paymentInfo.amountChange, settings), p.bodySize);
       // border-b on change row
     }
+  }
+  if (creditSale || dueNow > 0) {
+    const dueWhen = paymentInfo.dueDate || orderInfo.sales_date;
+    if (dueWhen) lrRow("Due Date:", formatDateLocalized(dueWhen, settings), p.bodySize);
   }
   y += 0.3;
   solidLine(0.2);

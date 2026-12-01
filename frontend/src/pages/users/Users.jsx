@@ -61,7 +61,7 @@ export default function Users() {
     { key: 'name', label: t('full_name', lang), render: (u) => <span className="font-medium text-gray-900">{u.name}{u.id === me?.id && <span className="ml-2 text-xs text-gray-400">({t('you', lang)})</span>}</span> },
     { key: 'email', label: t('email', lang) },
     { key: 'role', label: t('role', lang), render: (u) => u.storeInfo?.role_name || '—' },
-    { key: 'status', label: t('status', lang), render: (u) => <span className={`px-2 py-0.5 rounded text-xs font-medium ${u.status ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}`}>{t(u.status ? 'enabled' : 'disabled', lang)}</span> },
+    { key: 'status', label: t('status', lang), render: (u) => <span className={`px-2 py-0.5 rounded text-xs font-medium border ${u.status ? 'bg-green-100 text-green-800 border-green-300' : 'bg-gray-100 text-gray-700 border-gray-300'}`}>{t(u.status ? 'enabled' : 'disabled', lang)}</span> },
     { key: 'created_at', label: t('date', lang), render: (u) => dateOnly(u.created_at) },
   ];
   const exportRows = useMemo(() => list.rows.map((u, i) => ({ index: `${i + 1}.`, name: u.name, email: u.email, role: u.storeInfo?.role_name || '', status: t(u.status ? 'enabled' : 'disabled', lang) })), [list.rows, lang]);

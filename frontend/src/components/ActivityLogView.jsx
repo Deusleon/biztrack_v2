@@ -115,8 +115,8 @@ function ChangeSection({ change, lang }) {
                     {(change.fields || []).map((f) => (
                       <tr key={f.field} className="border-t border-gray-100 align-top">
                         <td className="py-2 pr-4 text-gray-600">{t(f.field, lang)}</td>
-                        <td className="py-2 pr-4"><span className="inline-block rounded bg-red-50 px-2 py-0.5"><Value value={f.before} lang={lang} tone="text-red-800" /></span></td>
-                        <td className="py-2"><span className="inline-block rounded bg-green-50 px-2 py-0.5"><Value value={f.after} lang={lang} tone="text-green-800" /></span></td>
+                        <td className="py-2 pr-4"><span className="inline-block rounded bg-red-100 border border-red-300 px-2 py-0.5"><Value value={f.before} lang={lang} tone="text-red-800" /></span></td>
+                        <td className="py-2"><span className="inline-block rounded bg-green-100 border border-green-300 px-2 py-0.5"><Value value={f.after} lang={lang} tone="text-green-800" /></span></td>
                       </tr>
                     ))}
                   </tbody>

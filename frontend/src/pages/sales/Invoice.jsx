@@ -290,18 +290,29 @@ export default function Invoice() {
     setProducts(saved.products);
     showSuccess(t('offline_saved', lang));
     const receiptItems = rows.filter((i) => i.rawQuantity > 0).map((i) => ({ id: i.productId, name: i.productName, quantity: i.rawQuantity, price: i.rawPrice, discount: i.rawDiscount || 0 }));
+    const person = customers.find((c) => c.id === body.customerId) || null;
+    const dueDays = Number(person?.credit_due_days) || Number(settings?.defaultCreditDueDays) || 0;
+    const credit = body.saleType === 'credit' || Number(body.amountDue) > 0;
+    const dueDate = credit && dueDays > 0 ? new Date(Date.now() + dueDays * 24 * 60 * 60 * 1000).toISOString() : null;
+    const paymentStatus = Number(body.amountDue) <= 0 ? 'paid' : Number(body.amountPaid) > 0 ? 'partial_paid' : 'not_paid';
     reset();
     const receipt = {
       invoice_number: saved.offlineNumber,
       total_amount: body.amountTotal,
       sale_type: body.saleType,
-      offline: true,
+      cashier_name: user?.name || '',
       items: receiptItems,
-      customerInfo: { name: body.customerName, phone: body.customerPhone },
+      customerInfo: {
+        name: person?.name || body.customerName,
+        phone: person?.phone || body.customerPhone,
+        email: person?.email || '',
+        address: person?.address || '',
+      },
       paymentInfo: {
-        payment_method: body.paymentMethod, sale_type: body.saleType, subtotal: body.subTotal, total_vat: body.amountTax,
-        amount_due: body.amountDue, amount_paid: body.amountPaid, amount_change: body.amountChange, total_amount: body.amountTotal,
-        total_discount: body.totalDiscount, sales_date: body.salesDate,
+        payment_method: body.paymentMethod, sale_type: body.saleType, payment_status: paymentStatus, cashier_name: user?.name || '',
+        subtotal: body.subTotal, total_vat: body.amountTax, amount_due: body.amountDue, amount_paid: body.amountPaid,
+        amount_change: body.amountChange, total_amount: body.amountTotal, total_discount: body.totalDiscount,
+        sales_date: body.salesDate, due_date: dueDate,
       },
     };
     if (settings?.enableReceiptPrinting) {

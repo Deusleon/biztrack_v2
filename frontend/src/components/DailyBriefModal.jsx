@@ -199,7 +199,7 @@ export default function DailyBriefModal() {
                 {low.map((row) => (
                   <li key={row.id || row.name} className="px-4 py-2.5 flex items-center justify-between gap-3 text-sm">
                     <span className="text-slate-800 min-w-0 break-words">{row.name}</span>
-                    <span className="shrink-0 rounded bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold">{formatQuantity(row.quantity)}</span>
+                    <span className="shrink-0 rounded bg-amber-100 text-amber-800 border border-amber-300 px-2.5 py-0.5 text-xs font-semibold">{formatQuantity(row.quantity)}</span>
                   </li>
                 ))}
               </ul>

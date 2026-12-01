@@ -10,7 +10,7 @@ import { t } from '../../utils/i18n';
 import { formatDateTime } from '../../utils/dateFormat';
 
 const STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
-const TONE = { open: 'bg-red-50 text-red-700', in_progress: 'bg-amber-50 text-amber-700', resolved: 'bg-green-50 text-green-700', closed: 'bg-gray-100 text-gray-600' };
+const TONE = { open: 'bg-red-100 text-red-800 border border-red-300', in_progress: 'bg-amber-100 text-amber-800 border border-amber-300', resolved: 'bg-green-100 text-green-800 border border-green-300', closed: 'bg-gray-100 text-gray-700 border border-gray-300' };
 const when = (v) => (v ? formatDateTime(v) : '—');
 const span = (sec, lang) => { if (sec == null) return '—'; const m = Math.round(sec / 60); return m < 60 ? `${m} ${t('minutes_short', lang)}` : m < 1440 ? `${(m / 60).toFixed(1)} ${t('hours_short', lang)}` : `${(m / 1440).toFixed(1)} ${t('days', lang)}`; };
 

@@ -162,7 +162,7 @@ export async function catalogForStore(storeId, priceCategoryId) {
     [storeId, category],
   );
   const customers = await pool.query(
-    `SELECT id, name, phone, credit_limit, current_balance, credit_due_days
+    `SELECT id, name, phone, email, address, credit_limit, current_balance, credit_due_days
      FROM customers WHERE store_id = $1 ORDER BY name ASC LIMIT 5000`,
     [storeId],
   );

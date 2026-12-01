@@ -110,7 +110,7 @@ export default function Products() {
     ) },
     { key: 'category_name', label: t('category', lang), render: (p) => p.category_name || t('not_specified', lang) },
     { key: 'barcode', label: t('barcode', lang), render: (p) => p.barcode || <span className="text-gray-400">—</span> },
-    { key: 'status', label: t('status', lang), render: (p) => <span className={`px-2 py-0.5 rounded text-xs font-medium ${p.status === 'active' ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}`}>{t(p.status, lang)}</span> },
+    { key: 'status', label: t('status', lang), render: (p) => <span className={`px-2 py-0.5 rounded text-xs font-medium border ${p.status === 'active' ? 'bg-green-100 text-green-800 border-green-300' : 'bg-gray-100 text-gray-700 border-gray-300'}`}>{t(p.status, lang)}</span> },
     { key: 'current_stock', label: t('current_stock', lang), align: 'right', render: (p) => {
       const low = Number(p.current_stock) <= Number(p.minimum_stock || 0);
       return <span className={low ? 'text-red-600 font-medium' : ''}>{stockText(p)}</span>;
